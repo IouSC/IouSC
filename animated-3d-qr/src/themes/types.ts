@@ -74,7 +74,37 @@ export interface ThemePalette {
   structure: number;
 }
 
-export interface Theme {
+/** A dark module, as seen by a theme that builds one connected structure. */
+export interface ModuleTarget {
+  row: number;
+  col: number;
+  /** World-space centre of the module. */
+  x: number;
+  z: number;
+  role: ModuleRole;
+  /** 0 at the centre of the code, 1 at the far corner. */
+  radial: number;
+}
+
+export interface OrganismContext {
+  /** Every dark module the structure has to reach. */
+  targets: ModuleTarget[];
+  size: number;
+  /** Plate width in world units, including the quiet zone. */
+  extent: number;
+  rng: Rng;
+  /**
+   * The height slider. Organism themes apply it themselves — their geometry
+   * spans modules, so the builder cannot stretch it vertically after the fact
+   * without pulling the structure apart.
+   */
+  heightScale: number;
+  isDark(row: number, col: number): boolean;
+  /** Centre of the dark module nearest a world position. */
+  nearestDark(x: number, z: number): { x: number; z: number };
+}
+
+interface ThemeBase {
   id: string;
   name: string;
   /** Grouping used by the theme picker. */
@@ -85,8 +115,30 @@ export interface Theme {
   maxHeight: number;
   /** Built once per render; geometries are disposed on rebuild. */
   parts(): PartSpec[];
+}
+
+/**
+ * The safe style: one self-contained object per dark module, which can never
+ * bleed onto a light neighbour.
+ */
+export interface ModuleTheme extends ThemeBase {
+  style?: 'modules';
   /** Emit the geometry for one dark module. */
   build(ctx: CellContext, out: Placement[]): void;
 }
+
+/**
+ * The structural style: one connected thing whose extremities land on the
+ * modules — a tree whose canopy is the code rather than a field of little
+ * trees. Spanning modules means the structure can shadow a light module, so
+ * these themes have to be checked with the scan verifier, not assumed.
+ */
+export interface OrganismTheme extends ThemeBase {
+  style: 'organism';
+  /** Emit the whole sculpture in one go, in world space. */
+  grow(ctx: OrganismContext, out: Placement[]): void;
+}
+
+export type Theme = ModuleTheme | OrganismTheme;
 
 export const deg = (d: number) => (d * Math.PI) / 180;

@@ -123,6 +123,16 @@ input[type='range'] { padding: 0; height: 26px; background: none; border: none; 
   color: #eafffb;
 }
 
+.theme-style {
+  display: block;
+  font-size: 10px;
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-top: 3px;
+}
+
 /* -------------------------------------------------------------- buttons -- */
 button {
   font: inherit;

@@ -1,6 +1,7 @@
 import type { Theme } from './types';
 import { blocks } from './basic';
 import { forest } from './nature';
+import { banyan } from './organic';
 import { dental, helix, molecule, orthopedics, spine } from './medical';
 import { circuit, city, gears } from './industry';
 
@@ -8,6 +9,7 @@ import { circuit, city, gears } from './industry';
 export const THEMES: Theme[] = [
   blocks,
   forest,
+  banyan,
   spine,
   dental,
   orthopedics,

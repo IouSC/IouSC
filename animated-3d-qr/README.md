@@ -6,8 +6,17 @@ or USDZ you can carry around on an iPhone.
 
 Same idea as the tree-shaped animated codes you may have seen, with one
 difference: the sculpture is **pluggable**, so the code can be built out of
-whatever your industry actually cares about. Ten styles ship today, including
-five for medical technology.
+whatever your industry actually cares about. Eleven styles ship today,
+including five for medical technology.
+
+Themes come in two kinds, and each declares which it is:
+
+- **Per-module** (ten of them) — one self-contained object per dark module: a
+  vertebra, a tooth, a gear. Nothing crosses a cell boundary, so scannability
+  is structural and adding a theme cannot break a code.
+- **One piece** (marked in the picker) — a *single connected structure* whose
+  extremities land on the modules. **Banyan** is one tree, not a field of
+  little trees: a braided trunk, a domed crown, and prop roots holding it up.
 
 ```
               ▲  studio view                    ▲  top view
@@ -51,6 +60,7 @@ molecules) leave gaps between modules that decoders often refuse — always run
 | --- | --- | --- |
 | **Blocks** | Universal | Extruded modules with bevelled caps — the safest, highest-contrast look |
 | **Forest** | Nature & sustainability | Broadleaf canopies and conifers swaying in the wind |
+| **Banyan** *(one piece)* | Nature & sustainability | A single tree: braided trunk, domed crown, aerial roots |
 | **Spine** | Medical technology | Vertebral bodies, intervertebral discs, pedicles, spinous processes |
 | **Dental** | Medical technology | Crowns and cusps on roots, with titanium implants mixed in |
 | **Orthopedics** | Medical technology | Long-bone segments plus screws turning in their washers |
@@ -106,6 +116,27 @@ Settings live in the URL hash, so a configured code is a shareable link.
 
 ---
 
+## Why a single organism is built the way it is
+
+A one-piece theme cannot simply grow a tree and hope. Measured, not assumed:
+**anything drawn above the plate and over a light module stops the code being
+readable** — a limb 0.05 modules wide (5 % of a cell) leaves every module
+centre reading correctly and still defeats the decoder's pattern detection.
+Straight branches sprawling across the code, however delicate, are not
+compatible with scanning it from above.
+
+So the structure is built in two halves:
+
+- **Above the plate**, a limb may only step between dark modules that share an
+  edge — where the code's own tiles hide it completely.
+- The dark modules of a QR code are not one region: a 29 × 29 code typically
+  breaks into ~60 islands, 25 of them a single module. Each island therefore
+  drops **one vertical stem** — invisible from above, since it stands on a dark
+  module — and the islands are joined **under the plate**, out of sight.
+
+Which is exactly how a banyan works, so that is what the first one-piece theme
+is. The constraint chose the species.
+
 ## Writing a theme
 
 A theme is declarative: it lists the parts it needs, then, for each dark
@@ -142,6 +173,12 @@ export const lollipops: Theme = {
 Register it in `src/themes/index.ts` and it appears in the picker, grouped by
 `industry`.
 
+A one-piece theme instead declares `style: 'organism'` and implements
+`grow(ctx, out)`, which is called once with every dark module as a target and
+emits the whole sculpture in world space. `src/scene/skeleton.ts` does the
+structural work — islands, spanning limbs, stems and hidden roots — so a new
+one-piece theme is mostly a matter of what you hang on it.
+
 Two rules keep a theme scannable:
 
 1. **Stay inside the cell.** Anything visible from above should sit within
@@ -173,6 +210,7 @@ src/
   qr/matrix.ts      encode text → module grid + which modules are function patterns
   qr/verify.ts      decode a rendered frame with jsQR (the honesty check)
   themes/           one file per family; declarative parts + placements
+  scene/skeleton.ts the connected structure behind one-piece themes
   scene/build.ts    grid + theme → InstancedMeshes, base plate, solid finders
   scene/animator.ts per-instance motion, neutral-pose settling, grow-in intro
   scene/viewer.ts   renderer, studio/top cameras, cinematic path, offline frames

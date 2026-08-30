@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import type { QrMatrix } from '../qr/matrix';
-import type { CellContext, Placement, Theme } from '../themes/types';
+import type {
+  CellContext,
+  ModuleTarget,
+  OrganismContext,
+  Placement,
+  Theme,
+} from '../themes/types';
 import { cellSeed, makeRng } from '../util/rng';
 import { Animator, encodeKind, type AnimatedPart } from './animator';
 
@@ -35,6 +41,20 @@ export interface BuiltCode {
   height: number;
   instances: number;
   dispose(): void;
+}
+
+/** The dark module closest to a point — used to hide structure under the code. */
+function nearestTarget(targets: ModuleTarget[], x: number, z: number): { x: number; z: number } {
+  let best = { x, z };
+  let bestDistance = Infinity;
+  for (const t of targets) {
+    const d = (t.x - x) ** 2 + (t.z - z) ** 2;
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = { x: t.x, z: t.z };
+    }
+  }
+  return best;
 }
 
 const PLATE_THICKNESS = 0.6;
@@ -136,58 +156,90 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
   const at = (r: number, c: number) =>
     r >= 0 && c >= 0 && r < size && c < size ? matrix.dark[r][c] : false;
 
+  const targets: ModuleTarget[] = [];
   for (let row = 0; row < size; row++) {
     for (let col = 0; col < size; col++) {
       if (!matrix.dark[row][col]) continue;
       const role = matrix.role[row][col];
       if (opts.solidFinders && role === 'finder') continue;
       if (opts.moduleTiles) tiles.push([col - half, row - half]);
-      const rng = makeRng(cellSeed(row, col, opts.seed));
-      const ctx: CellContext = {
+      targets.push({
         row,
         col,
         x: col - half,
         z: row - half,
-        cell: 1,
         role,
+        radial: Math.min(1, Math.hypot(col - half, row - half) / maxRadial),
+      });
+    }
+  }
+
+  /** Copy a placement into its bucket, lifted onto the tiles. */
+  const collect = (p: Placement, k: number) => {
+    const sc: [number, number, number] =
+      Array.isArray(p.scale)
+        ? [p.scale[0], p.scale[1] * k, p.scale[2]]
+        : typeof p.scale === 'number'
+          ? [p.scale, p.scale * k, p.scale]
+          : [1, k, 1];
+    const anim = p.anim
+      ? {
+          ...p.anim,
+          pivotY: (p.anim.pivotY ?? 0) * k + lift,
+          amp: p.anim.kind === 'bob' ? p.anim.amp * k : p.anim.amp,
+        }
+      : undefined;
+    buckets[p.part].push({
+      part: p.part,
+      position: [p.position[0], p.position[1] * k + lift, p.position[2]],
+      rotation: p.rotation ? [...p.rotation] : undefined,
+      scale: sc,
+      color: p.color,
+      anim,
+    });
+  };
+
+  if (theme.style === 'organism') {
+    // One connected structure: it is grown in one pass, in world space, and it
+    // applies the height slider itself — stretching it afterwards would pull
+    // the joints apart.
+    const context: OrganismContext = {
+      targets,
+      size,
+      extent,
+      rng: makeRng(opts.seed || 1),
+      heightScale: opts.heightScale,
+      isDark: (r, c) => (r >= 0 && c >= 0 && r < size && c < size ? matrix.dark[r][c] : false),
+      nearestDark: (x, z) => nearestTarget(targets, x, z),
+    };
+    scratch.length = 0;
+    theme.grow(context, scratch);
+    for (const p of scratch) collect(p, 1);
+  } else {
+    for (const target of targets) {
+      const rng = makeRng(cellSeed(target.row, target.col, opts.seed));
+      const ctx: CellContext = {
+        row: target.row,
+        col: target.col,
+        x: target.x,
+        z: target.z,
+        cell: 1,
+        role: target.role,
         rng,
         noise: rng(),
         neighbours: {
-          n: at(row - 1, col),
-          s: at(row + 1, col),
-          e: at(row, col + 1),
-          w: at(row, col - 1),
+          n: at(target.row - 1, target.col),
+          s: at(target.row + 1, target.col),
+          e: at(target.row, target.col + 1),
+          w: at(target.row, target.col - 1),
         },
-        radial: Math.min(1, Math.hypot(col - half, row - half) / maxRadial),
+        radial: target.radial,
       };
       scratch.length = 0;
       theme.build(ctx, scratch);
-      for (const p of scratch) {
-        // The height slider only stretches vertically, so footprints — and
-        // therefore scannability — never change.
-        const k = opts.heightScale;
-        const sc: [number, number, number] =
-          Array.isArray(p.scale)
-            ? [p.scale[0], p.scale[1] * k, p.scale[2]]
-            : typeof p.scale === 'number'
-              ? [p.scale, p.scale * k, p.scale]
-              : [1, k, 1];
-        const anim = p.anim
-          ? {
-              ...p.anim,
-              pivotY: (p.anim.pivotY ?? 0) * k + lift,
-              amp: p.anim.kind === 'bob' ? p.anim.amp * k : p.anim.amp,
-            }
-          : undefined;
-        buckets[p.part].push({
-          part: p.part,
-          position: [p.position[0], p.position[1] * k + lift, p.position[2]],
-          rotation: p.rotation ? [...p.rotation] : undefined,
-          scale: sc,
-          color: p.color,
-          anim,
-        });
-      }
+      // The height slider only stretches vertically, so footprints — and
+      // therefore scannability — never change.
+      for (const p of scratch) collect(p, opts.heightScale);
     }
   }
 
@@ -215,6 +267,14 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
     });
     mesh.instanceMatrix.needsUpdate = true;
     group.add(mesh);
+  }
+
+  let peak = 0;
+  for (const bucket of buckets) {
+    for (const p of bucket) {
+      const sy = Array.isArray(p.scale) ? p.scale[1] : (p.scale ?? 1);
+      peak = Math.max(peak, p.position[1] + Math.max(0, sy));
+    }
   }
 
   let instances = 0;
@@ -310,7 +370,7 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
     materials,
     animator,
     extent,
-    height: theme.maxHeight * opts.heightScale,
+    height: Math.max(peak, theme.maxHeight * opts.heightScale * 0.5),
     instances,
     dispose() {
       for (const d of disposables) d.dispose();

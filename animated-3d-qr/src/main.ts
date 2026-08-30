@@ -108,6 +108,13 @@ function renderThemePicker() {
       button.type = 'button';
       button.className = 'theme';
       button.textContent = theme.name;
+      if (theme.style === 'organism') {
+        const badge = document.createElement('em');
+        badge.className = 'theme-style';
+        badge.textContent = 'one piece';
+        badge.title = 'A single connected structure whose extremities land on the modules';
+        button.append(badge);
+      }
       button.dataset.theme = theme.id;
       button.setAttribute('aria-pressed', String(theme.id === state.theme));
       button.addEventListener('click', () => {
@@ -376,6 +383,9 @@ viewer.start();
 (window as unknown as { qrStudio: unknown }).qrStudio = {
   themes: THEMES.map((t) => t.id),
   state,
+  get matrix() {
+    return matrix;
+  },
   verify: (pixels?: number) => verifyNow(pixels),
   setTheme(id: string) {
     state.theme = id;
