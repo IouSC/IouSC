@@ -69,6 +69,8 @@ export class Viewer {
   private raf = 0;
   private introStart = 0;
   private mode: ViewMode = 'studio';
+  /** 0 = studio look, 1 = flat scanning look. */
+  private scanAmount = -1;
   private motion = 1;
   private motionTarget = 1;
   private time = 0;
@@ -151,29 +153,70 @@ export class Viewer {
     this.fill.position.set(-d * 0.6, d * 0.5, -d * 0.5);
 
     this.warmed.clear();
+    this.scanAmount = -1;
+    this.applyLighting(this.mode === 'top' ? 1 : 0);
     this.frame();
     this.introStart = this.timer.getElapsed();
     this.code.animator.update(0, 0, 0);
   }
 
-  /** Distance that keeps the whole plate in frame. */
-  private fitDistance(forAspect?: number): number {
-    const fov = THREE.MathUtils.degToRad(this.camera.fov);
-    const aspect = Math.max(0.35, forAspect ?? this.camera.aspect);
-    const radius = this.extent * 0.72;
-    const vertical = radius / Math.tan(fov / 2);
-    const horizontal = radius / (Math.tan(fov / 2) * aspect);
-    return Math.max(vertical, horizontal) * 1.02;
+  /** The eight corners of the sculpture's bounding box, in world space. */
+  private corners(): THREE.Vector3[] {
+    const h = this.extent / 2;
+    const top = (this.code?.height ?? 1) + 0.4;
+    const out: THREE.Vector3[] = [];
+    for (const x of [-h, h]) {
+      for (const z of [-h, h]) {
+        for (const y of [-0.6, top]) out.push(new THREE.Vector3(x, y, z));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Place a camera on the orbit and pull it back just far enough that the whole
+   * code fits, measured on the projected corners rather than a sphere — a
+   * tilted plate is much shorter than it is wide, and framing it as a sphere
+   * wastes most of the picture.
+   */
+  private fitOrbit(
+    camera: THREE.PerspectiveCamera,
+    azimuth: number,
+    polar: number,
+    aspect: number,
+    fill = 0.94,
+  ): number {
+    camera.aspect = Math.max(0.2, aspect);
+    camera.updateProjectionMatrix();
+    const corners = this.corners();
+    let distance = this.extent * 1.8;
+    for (let pass = 0; pass < 4; pass++) {
+      this.placeOrbit(camera, azimuth, polar, distance);
+      camera.updateMatrixWorld();
+      let reach = 0;
+      for (const corner of corners) {
+        const projected = corner.clone().project(camera);
+        reach = Math.max(reach, Math.abs(projected.x), Math.abs(projected.y));
+      }
+      if (!Number.isFinite(reach) || reach <= 0) break;
+      distance *= reach / fill;
+    }
+    this.placeOrbit(camera, azimuth, polar, distance);
+    return distance;
   }
 
   frame() {
     this.userFramed = false;
-    const dist = this.fitDistance();
-    const s = cinematicState(0.45);
-    this.setCameraOrbit(s.azimuth, this.mode === 'top' ? 0.0005 : s.polar, dist);
+    const state = cinematicState(0.45);
+    const distance = this.fitOrbit(
+      this.camera,
+      state.azimuth,
+      this.mode === 'top' ? 0.0005 : state.polar,
+      this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight),
+    );
     this.controls.target.set(0, this.code ? this.code.height * 0.2 : 0, 0);
-    this.controls.minDistance = dist * 0.35;
-    this.controls.maxDistance = dist * 2.4;
+    this.controls.minDistance = distance * 0.3;
+    this.controls.maxDistance = distance * 2.6;
     this.controls.update();
   }
 
@@ -187,15 +230,10 @@ export class Viewer {
     camera.lookAt(0, this.code ? this.code.height * 0.2 : 0, 0);
   }
 
-  private setCameraOrbit(azimuth: number, polar: number, distance: number) {
-    this.placeOrbit(this.camera, azimuth, polar, distance);
-  }
-
   setMode(mode: ViewMode) {
     this.mode = mode;
     this.motionTarget = mode === 'top' ? 0 : 1;
     this.controls.enabled = mode === 'studio';
-    this.applyScanLighting(mode === 'top');
     if (mode === 'studio') this.frame();
   }
 
@@ -203,21 +241,49 @@ export class Viewer {
     return this.mode;
   }
 
-  /** Flat, shadowless lighting so a top-down read is pure module colour. */
-  private applyScanLighting(scan: boolean) {
-    // Scanning wants flat, shadowless light with the plate pushed to white and
-    // the modules left dark — contrast is the only thing a decoder sees.
-    this.renderer.shadowMap.enabled = !scan;
-    this.key.castShadow = !scan;
-    this.key.intensity = scan ? 0 : 2.1;
-    this.fill.intensity = scan ? 0 : 0.5;
-    this.hemi.intensity = scan ? 0.25 : 0.7;
-    this.ambient.intensity = scan ? 2 : 0.55;
-    if (this.theme) {
-      this.scene.background = new THREE.Color(
-        scan ? this.theme.palette.ground : this.theme.palette.background,
-      );
+  /**
+   * Blend between the studio look and the scanning look.
+   *
+   * At 1 the light is flat and shadowless and every module colour is pulled
+   * down to a guaranteed-dark tone, which is the only thing a decoder cares
+   * about. Themes can therefore use chrome, enamel or glowing windows without
+   * ever risking a light pixel in the middle of a dark module.
+   */
+  private applyLighting(scan: number) {
+    const s = clamp01(scan);
+    if (Math.abs(s - this.scanAmount) < 0.002) return;
+    const crossedColours = this.scanAmount < 0 || s > 0.5 !== this.scanAmount > 0.5;
+    this.scanAmount = s;
+
+    const shadows = s < 0.3;
+    if (this.renderer.shadowMap.enabled !== shadows) {
+      this.renderer.shadowMap.enabled = shadows;
+      this.key.castShadow = shadows;
     }
+    this.key.intensity = THREE.MathUtils.lerp(2.1, 0, s);
+    this.fill.intensity = THREE.MathUtils.lerp(0.5, 0, s);
+    this.hemi.intensity = THREE.MathUtils.lerp(0.7, 0.25, s);
+    this.ambient.intensity = THREE.MathUtils.lerp(0.55, 2, s);
+
+    if (this.theme) {
+      const background = new THREE.Color(this.theme.palette.background);
+      background.lerp(new THREE.Color(this.theme.palette.ground), s);
+      this.scene.background = background;
+    }
+    if (crossedColours && this.code) {
+      const scanning = s > 0.5;
+      for (const material of this.code.materials) {
+        const target = scanning
+          ? (material.userData.scanColor as THREE.Color)
+          : (material.userData.baseColor as THREE.Color);
+        material.color.copy(target);
+      }
+    }
+  }
+
+  /** How flat the view is, from the camera's polar angle. */
+  private scanForPolar(polar: number): number {
+    return clamp01((0.3 - polar) / 0.3);
   }
 
   private sizeTopCamera(aspect: number) {
@@ -257,6 +323,7 @@ export class Viewer {
       const dt = Math.min(0.05, this.timer.getDelta());
       this.time += dt * this.speed;
       this.motion += (this.motionTarget - this.motion) * Math.min(1, dt * 5);
+      this.applyLighting(1 - this.motion);
       const intro = clamp01((this.timer.getElapsed() - this.introStart) / 1.1);
       this.code?.animator.update(this.time, this.motion, intro);
       if (this.mode === 'studio') this.controls.update();
@@ -308,10 +375,9 @@ export class Viewer {
     const height = Math.max(2, Math.round(opts.height));
     const wasPaused = this.paused;
     this.paused = true;
-    const prevShadow = this.renderer.shadowMap.enabled;
 
     const top = opts.top ?? false;
-    this.applyScanLighting(top);
+    this.applyLighting(top ? 1 : 0);
     const time = opts.time ?? this.time;
     let camera: THREE.Camera;
     let motion: number;
@@ -322,19 +388,17 @@ export class Viewer {
     } else {
       const state = cinematicState(opts.u ?? 0.45);
       motion = opts.motion ?? state.motion;
+      this.applyLighting(this.scanForPolar(state.polar));
       if (state.polar < 0.01) {
         // The flat ends of the path use the orthographic scanning camera so the
         // first and last frames of a loop are perfectly readable.
-        this.applyScanLighting(true);
         this.sizeTopCamera(width / height);
         camera = this.topCamera;
       } else {
         this.exportCamera.fov = this.camera.fov;
-        this.exportCamera.aspect = width / height;
         this.exportCamera.near = this.camera.near;
         this.exportCamera.far = this.camera.far;
-        this.exportCamera.updateProjectionMatrix();
-        this.placeOrbit(this.exportCamera, state.azimuth, state.polar, this.fitDistance(width / height));
+        this.fitOrbit(this.exportCamera, state.azimuth, state.polar, width / height);
         camera = this.exportCamera;
       }
     }
@@ -383,8 +447,8 @@ export class Viewer {
     }
     ctx.putImageData(image, 0, 0);
 
-    this.renderer.shadowMap.enabled = prevShadow;
-    this.applyScanLighting(this.mode === 'top');
+    // Hand the lights back to whatever the live view is doing.
+    this.applyLighting(this.mode === 'top' ? 1 : 1 - this.motion);
     this.paused = wasPaused;
     return out;
   }

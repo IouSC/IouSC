@@ -22,6 +22,12 @@ export interface BuildOptions {
 
 export interface BuiltCode {
   group: THREE.Group;
+  /**
+   * Every material that must read as a *dark module* from above. Each one
+   * carries `userData.baseColor` and `userData.scanColor` so the viewer can
+   * fade towards guaranteed contrast as the camera flattens out.
+   */
+  materials: THREE.MeshStandardMaterial[];
   animator: Animator;
   /** Plate width in world units. */
   extent: number;
@@ -32,6 +38,27 @@ export interface BuiltCode {
 }
 
 const PLATE_THICKNESS = 0.6;
+/**
+ * Relative luminance a dark module may not exceed. Themes are free to use
+ * bright accents — chrome, enamel, glowing windows — because anything too
+ * light is pulled down to this before a scan or an export.
+ */
+const MAX_MODULE_LUMINANCE = 0.16;
+
+function scanSafe(hex: number): THREE.Color {
+  const colour = new THREE.Color(hex);
+  const luminance = 0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b;
+  if (luminance <= MAX_MODULE_LUMINANCE) return colour;
+  return colour.multiplyScalar(MAX_MODULE_LUMINANCE / Math.max(0.0001, luminance));
+}
+
+/** Tag a material with the pair of colours the viewer interpolates between. */
+function registerDark(material: THREE.MeshStandardMaterial, into: THREE.MeshStandardMaterial[]) {
+  material.userData.baseColor = material.color.clone();
+  material.userData.scanColor = scanSafe(material.color.getHex());
+  into.push(material);
+  return material;
+}
 /** Height of the embossed per-module tile. */
 const TILE_HEIGHT = 0.12;
 /** Slightly under a full module so neighbours read as separate modules. */
@@ -44,6 +71,7 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
   const half = (size - 1) / 2;
   const extent = size + opts.quiet * 2;
   const disposables: Array<{ dispose(): void }> = [];
+  const materials: THREE.MeshStandardMaterial[] = [];
 
   // ---- base plate: this is the "light module" surface of the code ----------
   const plateGeo = new THREE.BoxGeometry(extent, PLATE_THICKNESS, extent);
@@ -67,6 +95,7 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
       roughness: 0.55,
       metalness: 0.12,
     });
+    registerDark(mat, materials);
     disposables.push(geo, mat);
     const blocks: Array<[number, number, number, number]> = []; // col, row, w, d
     for (const [r0, c0] of [
@@ -169,6 +198,7 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
       roughness: 0.8,
       metalness: 0.05,
     });
+    registerDark(mat, materials);
     disposables.push(geo, mat);
     const mesh = new THREE.InstancedMesh(geo, mat, tiles.length);
     mesh.name = 'module-tile';
@@ -209,6 +239,7 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
       emissiveIntensity: spec.emissiveIntensity ?? 1,
       flatShading: spec.flatShading ?? false,
     });
+    registerDark(material, materials);
     const mesh = new THREE.InstancedMesh(spec.geometry, material, list.length);
     mesh.name = spec.name;
     mesh.castShadow = spec.castShadow ?? true;
@@ -276,6 +307,7 @@ export function buildCode(matrix: QrMatrix, theme: Theme, opts: BuildOptions): B
 
   return {
     group,
+    materials,
     animator,
     extent,
     height: theme.maxHeight * opts.heightScale,

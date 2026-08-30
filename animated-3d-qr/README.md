@@ -15,6 +15,8 @@ five for medical technology.
               │  swaying, spinning, growing     │  (this is what a camera reads)
 ```
 
+![The ten sculpture styles, all encoding the same link](docs/themes.png)
+
 ---
 
 ## Why it scans
@@ -29,7 +31,8 @@ orthographic projection as the source of truth.
 | Light modules stay light | Themes keep their geometry inside the module footprint (~0.8 of a cell), sway amplitudes are small, and nothing is placed on a light module |
 | Corner markers are unmistakable | The three finder patterns are rendered as solid platforms by default |
 | Motion never breaks a read | The top view (and the first/last frame of every clip) uses the **neutral pose** — animation amplitude ramps to zero |
-| Shadows never fake a dark module | Top view switches to flat, shadowless lighting |
+| Shadows never fake a dark module | The view fades to flat, shadowless lighting as the camera flattens |
+| A bright accent can't punch a hole in a module | Every module colour is pulled below a fixed luminance for the scanning view, so chrome, enamel and glowing windows are safe |
 | Trust, but verify | **Verify it scans** renders the top-down frame and decodes it with a real QR decoder ([jsQR](https://github.com/cozmo/jsQR)) |
 
 Error correction defaults to level **H** (30 % recoverable), which is what makes
@@ -157,6 +160,10 @@ Motion kinds available per placement: `sway` (tips around a pivot), `bob`,
 `spin` (turns on its own axis), `orbit` (turns around the module's axis, moving
 position with it) and `pulse`. All of them scale to zero in the top view.
 
+A placement's optional `color` is a per-instance tint *multiplied* with the
+part colour, so tints can only darken — useful for scattering shades of green
+through a canopy without any risk to the code.
+
 ---
 
 ## How it fits together
@@ -172,6 +179,20 @@ src/
   export/           mp4 · gif · png · glb · usdz · share sheet
   main.ts           the studio UI
 ```
+
+## Known limits
+
+- **USDZ is a still pose.** AR Quick Look gets the sculpture as it stands when
+  you export it; the animation lives in the video and GIF.
+- **Tile-less codes are fragile.** Rounded silhouettes without the embossed
+  tiles frequently fail to decode — the app says so, and *Verify it scans* is
+  the arbiter.
+- **WebM is a poor fallback on iOS.** Browsers without WebCodecs and without
+  MP4 recording produce WebM, which iPhones will not save to Photos; use the
+  GIF export there.
+- **Very long payloads make small modules.** Past roughly 150 characters the
+  code climbs into higher versions, the sculpture gets dense, and printing it
+  small stops being realistic.
 
 ## Browser support
 

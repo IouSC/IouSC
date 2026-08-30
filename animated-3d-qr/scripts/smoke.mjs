@@ -11,7 +11,10 @@ let chromium;
 try {
   ({ chromium } = require('playwright'));
 } catch {
-  ({ chromium } = require('/opt/node22/lib/node_modules/playwright'));
+  // Fall back to a globally installed Playwright (CI installs one with npx).
+  const { execSync } = await import('node:child_process');
+  const root = execSync('npm root -g', { encoding: 'utf8' }).trim();
+  ({ chromium } = require(`${root}/playwright`));
 }
 
 const url = process.argv[2] ?? 'http://localhost:4173/';

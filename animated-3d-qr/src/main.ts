@@ -196,6 +196,9 @@ toggleView.addEventListener('click', () => {
     next === 'top' ? 'This is what a scanner sees' : 'Drag to orbit · scroll to zoom';
 });
 
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 function setVerifyMessage(html: string, tone: 'good' | 'bad' | '') {
   const node = el('verify-result');
   node.innerHTML = html;
@@ -212,15 +215,18 @@ el('verify').addEventListener('click', async () => {
   setVerifyMessage('Rendering the top-down view…', '');
   const result = await verifyNow();
   if (result.matches) {
-    setVerifyMessage('✅ Decoded from the top-down render — this sculpture scans.', 'good');
+    setVerifyMessage(
+      `✅ Decoded from the top-down render — this sculpture scans${result.at ? ` (read at ${result.at}px)` : ''}.`,
+      'good',
+    );
   } else if (result.ok) {
     setVerifyMessage(
-      `⚠️ Decoded, but as <b>${result.decoded?.slice(0, 60)}</b>. Reshuffle or lower the height.`,
+      `⚠️ Something decoded, but as <b>${escapeHtml((result.decoded ?? '').slice(0, 60))}</b>. Reshuffle the layout or lower the height.`,
       'bad',
     );
   } else {
     setVerifyMessage(
-      '❌ No read. Try error correction <b>H</b>, keep <b>solid corner markers</b> on, or lower the height.',
+      '❌ No read. Turn on <b>embossed module tiles</b> and <b>solid corner markers</b>, keep error correction at <b>H</b>, or lower the height.',
       'bad',
     );
   }

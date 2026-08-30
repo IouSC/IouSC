@@ -39,7 +39,10 @@ export interface Placement {
   position: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number] | number;
-  /** Per-instance tint; falls back to the part colour. */
+  /**
+   * Per-instance tint, *multiplied* with the part colour — so a tint can only
+   * ever darken a part, never brighten it past what the part declares.
+   */
   color?: number;
   anim?: Anim;
 }
