@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f1319" />
+    <title>Animated 3D QR Studio</title>
+    <meta
+      name="description"
+      content="Turn any link into an animated 3D QR sculpture — trees, spines, teeth, implants, gears — that still scans from directly above, and export it to your iPhone."
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1319'/%3E%3Cg fill='%232dd4bf'%3E%3Crect x='5' y='5' width='8' height='8' rx='2'/%3E%3Crect x='19' y='5' width='8' height='8' rx='2'/%3E%3Crect x='5' y='19' width='8' height='8' rx='2'/%3E%3Crect x='19' y='19' width='4' height='4'/%3E%3Crect x='24' y='24' width='3' height='3'/%3E%3C/g%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel" id="panel">
+        <header class="brand">
+          <h1>Animated&nbsp;3D QR Studio</h1>
+          <p>Scannable from straight above. Sculpted for your industry.</p>
+        </header>
+
+        <section class="group">
+          <h2>1 · Content</h2>
+          <label class="field">
+            <span>Link or text</span>
+            <textarea id="text" rows="3" spellcheck="false" placeholder="https://example.com"></textarea>
+          </label>
+          <div class="row">
+            <label class="field">
+              <span>Error correction</span>
+              <select id="ecc">
+                <option value="L">L · 7%</option>
+                <option value="M">M · 15%</option>
+                <option value="Q">Q · 25%</option>
+                <option value="H" selected>H · 30% (recommended)</option>
+              </select>
+            </label>
+          </div>
+          <p class="hint" id="qr-stats">—</p>
+        </section>
+
+        <section class="group">
+          <h2>2 · Style</h2>
+          <div class="themes" id="themes"></div>
+          <p class="hint" id="theme-blurb">—</p>
+          <label class="field slider">
+            <span>Height <b id="height-value">1.0×</b></span>
+            <input type="range" id="height" min="0.4" max="2.2" step="0.05" value="1" />
+          </label>
+          <label class="field slider">
+            <span>Animation speed <b id="speed-value">1.0×</b></span>
+            <input type="range" id="speed" min="0" max="2.5" step="0.05" value="1" />
+          </label>
+          <div class="row">
+            <button class="ghost" id="shuffle" type="button">🎲 Reshuffle layout</button>
+            <label class="check">
+              <input type="checkbox" id="solid-finders" checked />
+              <span>Solid corner markers</span>
+            </label>
+            <label class="check">
+              <input type="checkbox" id="module-tiles" checked />
+              <span>Embossed module tiles</span>
+            </label>
+          </div>
+        </section>
+
+        <section class="group">
+          <h2>3 · Check</h2>
+          <div class="row">
+            <button class="ghost" id="verify" type="button">Verify it scans</button>
+            <button class="ghost" id="toggle-view" type="button">Top view</button>
+          </div>
+          <p class="hint" id="verify-result">Renders the top-down view and decodes it with a real QR reader.</p>
+        </section>
+
+        <section class="group">
+          <h2>4 · Export</h2>
+          <div class="row">
+            <label class="field">
+              <span>Clip size</span>
+              <select id="video-size">
+                <option value="720">720 × 720</option>
+                <option value="1080" selected>1080 × 1080</option>
+                <option value="1440">1440 × 1440</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Duration</span>
+              <select id="video-seconds">
+                <option value="4">4 s</option>
+                <option value="6" selected>6 s</option>
+                <option value="9">9 s</option>
+                <option value="12">12 s</option>
+              </select>
+            </label>
+          </div>
+          <div class="exports">
+            <button class="primary" id="export-video" type="button">
+              <b>Animated video</b><small>MP4 · save to Photos</small>
+            </button>
+            <button class="secondary" id="export-gif" type="button">
+              <b>Animated GIF</b><small>Messages, Slack, email</small>
+            </button>
+            <button class="secondary" id="export-png" type="button">
+              <b>Top-view PNG</b><small>The scannable still</small>
+            </button>
+            <button class="secondary" id="export-flat" type="button">
+              <b>Plain QR PNG</b><small>Print-safe fallback</small>
+            </button>
+            <button class="secondary" id="export-usdz" type="button">
+              <b>USDZ</b><small>AR Quick Look on iPhone</small>
+            </button>
+            <button class="secondary" id="export-glb" type="button">
+              <b>GLB</b><small>Blender, Unity, the web</small>
+            </button>
+          </div>
+          <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
+          <div class="result" id="export-result" hidden>
+            <span id="result-label">Ready</span>
+            <div class="row">
+              <button class="ghost" id="result-share" type="button">Share…</button>
+              <button class="ghost" id="result-download" type="button">Download</button>
+            </div>
+          </div>
+          <p class="hint" id="export-status">
+            On iPhone, exports open the share sheet — choose <b>Save Video</b> or send it straight to a chat.
+          </p>
+        </section>
+
+        <details class="group iphone">
+          <summary>Getting it onto an iPhone</summary>
+          <ol>
+            <li><b>Video / GIF:</b> tap the export, then <i>Save Video</i> or <i>Save Image</i> in the share sheet. It lands in Photos, ready to post or AirDrop.</li>
+            <li><b>Live 3D:</b> export USDZ and open it from Files — AR Quick Look places the code on a real surface, and any other phone can scan it from above.</li>
+            <li><b>Scanning:</b> point a camera at the flat top-down view — the first and last frames of every clip are exactly that.</li>
+          </ol>
+        </details>
+
+        <footer class="foot">
+          <span id="scene-stats">—</span>
+        </footer>
+      </aside>
+
+      <main class="stage">
+        <canvas id="view"></canvas>
+        <div class="stage-badges">
+          <span class="badge" id="badge-theme">—</span>
+          <span class="badge" id="badge-mode">3D view</span>
+        </div>
+        <div class="stage-hint" id="stage-hint">Drag to orbit · scroll to zoom</div>
+        <div class="overlay" id="overlay" hidden><div class="spinner"></div><span id="overlay-text">Working…</span></div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
