@@ -3,28 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f1319" />
-    <title>Animated 3D QR Studio</title>
+    <meta name="theme-color" content="#ffeaf1" />
+    <title>Arbor — living QR codes</title>
     <meta
       name="description"
-      content="Turn any link into an animated 3D QR sculpture — trees, spines, teeth, implants, gears — that still scans from directly above, and export it to your iPhone."
+      content="Grow a link into a tree. From any side it is a tree in blossom; from straight above, its canopy is a working QR code."
     />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f1319'/%3E%3Cg fill='%232dd4bf'%3E%3Crect x='5' y='5' width='8' height='8' rx='2'/%3E%3Crect x='19' y='5' width='8' height='8' rx='2'/%3E%3Crect x='5' y='19' width='8' height='8' rx='2'/%3E%3Crect x='19' y='19' width='4' height='4'/%3E%3Crect x='24' y='24' width='3' height='3'/%3E%3C/g%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23ffe4ec'/%3E%3Cpath d='M16 27v-9' stroke='%234b342b' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='13' r='9' fill='%231f5235'/%3E%3Ccircle cx='12.5' cy='10.5' r='2.6' fill='%23ffd6e2'/%3E%3Ccircle cx='19.5' cy='11' r='2.2' fill='%23ffd6e2'/%3E%3Ccircle cx='16' cy='16.5' r='2.4' fill='%23ffd6e2'/%3E%3C/svg%3E" />
   </head>
   <body>
-    <div class="app">
-      <aside class="panel" id="panel">
-        <header class="brand">
-          <h1>Animated&nbsp;3D QR Studio</h1>
-          <p>Scannable from straight above. Sculpted for your industry.</p>
-        </header>
+    <main class="stage">
+      <canvas id="view" aria-label="3D view of the tree"></canvas>
+      <div class="veil" id="veil"></div>
+    </main>
 
-        <section class="group">
-          <h2>1 · Content</h2>
-          <label class="field">
-            <span>Link or text</span>
-            <textarea id="text" rows="3" spellcheck="false" placeholder="https://example.com"></textarea>
-          </label>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 29v-10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" />
+          <circle cx="16" cy="13" r="10" fill="var(--leaf)" />
+          <circle cx="12" cy="10" r="2.8" fill="var(--bloom)" />
+          <circle cx="20" cy="11" r="2.3" fill="var(--bloom)" />
+          <circle cx="16" cy="17" r="2.6" fill="var(--bloom)" />
+        </svg>
+        <div>
+          <b>Arbor</b>
+          <span>living QR codes</span>
+        </div>
+      </div>
+      <button class="status" id="scan-status" type="button" data-state="checking" title="Decode the top-down view with a real QR reader">
+        <i></i><span id="scan-label">Checking…</span>
+      </button>
+    </header>
+
+    <aside class="panel" id="panel">
+      <button class="grip" id="panel-grip" type="button" aria-label="Show or hide the controls"><i></i></button>
+      <div class="panel-body">
+        <label class="link">
+          <span>Your link</span>
+          <input id="text" type="text" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://…" />
+        </label>
+        <p class="meta" id="qr-stats">—</p>
+
+        <h2>Season</h2>
+        <div class="seasons" id="seasons"></div>
+        <p class="blurb" id="blurb"></p>
+
+        <label class="slider">
+          <span>Height <b id="height-value">1.00×</b></span>
+          <input type="range" id="height" min="0.7" max="1.5" step="0.01" value="1" />
+        </label>
+        <label class="slider">
+          <span>Wind <b id="speed-value">1.00×</b></span>
+          <input type="range" id="speed" min="0" max="2.5" step="0.05" value="1" />
+        </label>
+
+        <details class="more" id="more">
+          <summary>More</summary>
           <div class="row">
             <label class="field">
               <span>Error correction</span>
@@ -32,125 +67,96 @@
                 <option value="L">L · 7%</option>
                 <option value="M">M · 15%</option>
                 <option value="Q">Q · 25%</option>
-                <option value="H" selected>H · 30% (recommended)</option>
+                <option value="H" selected>H · 30%</option>
               </select>
             </label>
+            <button class="chip" id="shuffle" type="button">Regrow</button>
           </div>
-          <p class="hint" id="qr-stats">—</p>
-        </section>
+          <label class="check"><input type="checkbox" id="auto-rotate" checked /><span>Turn slowly when idle</span></label>
 
-        <section class="group">
-          <h2>2 · Style</h2>
-          <div class="themes" id="themes"></div>
-          <p class="hint" id="theme-blurb">—</p>
-          <label class="field slider">
-            <span>Height <b id="height-value">1.0×</b></span>
-            <input type="range" id="height" min="0.4" max="2.2" step="0.05" value="1" />
-          </label>
-          <label class="field slider">
-            <span>Animation speed <b id="speed-value">1.0×</b></span>
-            <input type="range" id="speed" min="0" max="2.5" step="0.05" value="1" />
-          </label>
-          <div class="row">
-            <button class="ghost" id="shuffle" type="button">🎲 Reshuffle layout</button>
-            <label class="check">
-              <input type="checkbox" id="solid-finders" checked />
-              <span>Solid corner markers</span>
-            </label>
-            <label class="check">
-              <input type="checkbox" id="module-tiles" checked />
-              <span>Embossed module tiles</span>
-            </label>
+          <h2>Classic sculptures</h2>
+          <p class="hint">The earlier style: one small object on every dark module, on a plate.</p>
+          <div class="chips" id="classics"></div>
+          <div class="classic-options" id="classic-options" hidden>
+            <label class="check"><input type="checkbox" id="solid-finders" checked /><span>Solid corner markers</span></label>
+            <label class="check"><input type="checkbox" id="module-tiles" checked /><span>Embossed module tiles</span></label>
           </div>
-        </section>
-
-        <section class="group">
-          <h2>3 · Check</h2>
-          <div class="row">
-            <button class="ghost" id="verify" type="button">Verify it scans</button>
-            <button class="ghost" id="toggle-view" type="button">Top view</button>
-          </div>
-          <p class="hint" id="verify-result">Renders the top-down view and decodes it with a real QR reader.</p>
-        </section>
-
-        <section class="group">
-          <h2>4 · Export</h2>
-          <div class="row">
-            <label class="field">
-              <span>Clip size</span>
-              <select id="video-size">
-                <option value="720">720 × 720</option>
-                <option value="1080" selected>1080 × 1080</option>
-                <option value="1440">1440 × 1440</option>
-              </select>
-            </label>
-            <label class="field">
-              <span>Duration</span>
-              <select id="video-seconds">
-                <option value="4">4 s</option>
-                <option value="6" selected>6 s</option>
-                <option value="9">9 s</option>
-                <option value="12">12 s</option>
-              </select>
-            </label>
-          </div>
-          <div class="exports">
-            <button class="primary" id="export-video" type="button">
-              <b>Animated video</b><small>MP4 · save to Photos</small>
-            </button>
-            <button class="secondary" id="export-gif" type="button">
-              <b>Animated GIF</b><small>Messages, Slack, email</small>
-            </button>
-            <button class="secondary" id="export-png" type="button">
-              <b>Top-view PNG</b><small>The scannable still</small>
-            </button>
-            <button class="secondary" id="export-flat" type="button">
-              <b>Plain QR PNG</b><small>Print-safe fallback</small>
-            </button>
-            <button class="secondary" id="export-usdz" type="button">
-              <b>USDZ</b><small>AR Quick Look on iPhone</small>
-            </button>
-            <button class="secondary" id="export-glb" type="button">
-              <b>GLB</b><small>Blender, Unity, the web</small>
-            </button>
-          </div>
-          <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
-          <div class="result" id="export-result" hidden>
-            <span id="result-label">Ready</span>
-            <div class="row">
-              <button class="ghost" id="result-share" type="button">Share…</button>
-              <button class="ghost" id="result-download" type="button">Download</button>
-            </div>
-          </div>
-          <p class="hint" id="export-status">
-            On iPhone, exports open the share sheet — choose <b>Save Video</b> or send it straight to a chat.
-          </p>
-        </section>
-
-        <details class="group iphone">
-          <summary>Getting it onto an iPhone</summary>
-          <ol>
-            <li><b>Video / GIF:</b> tap the export, then <i>Save Video</i> or <i>Save Image</i> in the share sheet. It lands in Photos, ready to post or AirDrop.</li>
-            <li><b>Live 3D:</b> export USDZ and open it from Files — AR Quick Look places the code on a real surface, and any other phone can scan it from above.</li>
-            <li><b>Scanning:</b> point a camera at the flat top-down view — the first and last frames of every clip are exactly that.</li>
-          </ol>
         </details>
+      </div>
+    </aside>
 
-        <footer class="foot">
-          <span id="scene-stats">—</span>
-        </footer>
-      </aside>
+    <nav class="dock" aria-label="View">
+      <div class="views" id="views">
+        <button type="button" data-view="top">Scan</button>
+        <button type="button" data-view="hero" aria-pressed="true">Tree</button>
+        <button type="button" data-view="side">Eye level</button>
+      </div>
+      <button class="reveal" id="reveal" type="button" title="Start flat on the code and pull back into the tree">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor" /></svg>
+        Reveal
+      </button>
+      <button class="export-open" id="export-open" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v8.2M4.6 6.6 8 10l3.4-3.4M2.5 12.5h11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        Export
+      </button>
+    </nav>
 
-      <main class="stage">
-        <canvas id="view"></canvas>
-        <div class="stage-badges">
-          <span class="badge" id="badge-theme">—</span>
-          <span class="badge" id="badge-mode">3D view</span>
+    <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+    <section class="sheet" id="sheet" hidden aria-label="Export">
+      <header>
+        <h2>Take it with you</h2>
+        <button class="close" id="sheet-close" type="button" aria-label="Close">×</button>
+      </header>
+      <div class="row options">
+        <label class="field">
+          <span>Shape</span>
+          <select id="video-shape">
+            <option value="1">Square · 1:1</option>
+            <option value="0.5625">Story · 9:16</option>
+            <option value="0.8">Portrait · 4:5</option>
+            <option value="1.7778">Wide · 16:9</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Size</span>
+          <select id="video-size">
+            <option value="720">720</option>
+            <option value="1080" selected>1080</option>
+            <option value="1440">1440</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Length</span>
+          <select id="video-seconds">
+            <option value="6">6 s</option>
+            <option value="9" selected>9 s</option>
+            <option value="12">12 s</option>
+          </select>
+        </label>
+      </div>
+      <div class="exports">
+        <button class="primary" id="export-video" type="button"><b>Video</b><small>MP4 · the full reveal, loops</small></button>
+        <button id="export-gif" type="button"><b>GIF</b><small>Messages, Slack, email</small></button>
+        <button id="export-hero" type="button"><b>Portrait of the tree</b><small>PNG · the 3D view</small></button>
+        <button id="export-png" type="button"><b>Scan still</b><small>PNG · straight down</small></button>
+        <button id="export-usdz" type="button"><b>AR for iPhone</b><small>USDZ · Quick Look</small></button>
+        <button id="export-glb" type="button"><b>3D model</b><small>GLB · Blender, web</small></button>
+        <button id="export-flat" type="button"><b>Plain QR</b><small>PNG · print-safe</small></button>
+      </div>
+      <div class="progress" id="progress" hidden><div id="progress-bar"></div></div>
+      <div class="result" id="export-result" hidden>
+        <span id="result-label">Ready</span>
+        <div class="row">
+          <button class="chip strong" id="result-share" type="button">Share…</button>
+          <button class="chip" id="result-download" type="button">Download</button>
         </div>
-        <div class="stage-hint" id="stage-hint">Drag to orbit · scroll to zoom</div>
-        <div class="overlay" id="overlay" hidden><div class="spinner"></div><span id="overlay-text">Working…</span></div>
-      </main>
-    </div>
+      </div>
+      <p class="hint" id="export-status">
+        On iPhone, tap <b>Share…</b> when it is ready and choose <b>Save Video</b> — every clip opens and closes on a frame you can scan.
+      </p>
+    </section>
+
+    <div class="busy" id="overlay" hidden><div class="spinner"></div><span id="overlay-text">Working…</span></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

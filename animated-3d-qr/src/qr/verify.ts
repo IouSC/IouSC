@@ -37,9 +37,14 @@ function decode(canvas: HTMLCanvasElement): string | null {
  * magnification is not a code anyone can scan.
  */
 export function verifyRender(canvas: HTMLCanvasElement, expected: string): VerifyResult {
-  const widths = [canvas.width, 900, 700, 540].filter(
-    (w, i, all) => w <= canvas.width && all.indexOf(w) === i,
-  );
+  const widths = [
+    canvas.width,
+    900,
+    700,
+    540,
+    Math.round(canvas.width * 0.86),
+    Math.round(canvas.width * 0.72),
+  ].filter((w, i, all) => w >= 200 && w <= canvas.width && all.indexOf(w) === i);
   let decoded: string | null = null;
   let at: number | undefined;
   for (const width of widths) {

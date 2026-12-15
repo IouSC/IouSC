@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Animated 3D QR code generator — scannable from the top, sculpted for your industry, exportable to iPhone.",
+  "description": "Arbor \u2014 grow a link into a tree whose canopy is a working QR code, and export it for iPhone.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

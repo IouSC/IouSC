@@ -1,9 +1,9 @@
-import type { Theme } from './types';
+import type { ModuleTheme } from './types';
 import { TAU, post, slab } from './common';
 import { rand } from '../util/rng';
 
 /** The safest, most scannable look: extruded blocks with a chamfered cap. */
-export const blocks: Theme = {
+export const blocks: ModuleTheme = {
   id: 'blocks',
   name: 'Blocks',
   industry: 'Universal',

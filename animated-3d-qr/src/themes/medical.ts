@@ -1,9 +1,9 @@
-import type { Theme } from './types';
+import type { ModuleTheme } from './types';
 import { TAU, ball, disc, slab, stem } from './common';
 import { rand, randInt } from '../util/rng';
 
 /** Lumbar-style vertebral columns: bodies, discs, pedicles, spinous process. */
-export const spine: Theme = {
+export const spine: ModuleTheme = {
   id: 'spine',
   name: 'Spine',
   industry: 'Medical Technology',
@@ -53,7 +53,7 @@ export const spine: Theme = {
 };
 
 /** Molars, premolars and the occasional titanium implant. */
-export const dental: Theme = {
+export const dental: ModuleTheme = {
   id: 'dental',
   name: 'Dental',
   industry: 'Medical Technology',
@@ -117,7 +117,7 @@ export const dental: Theme = {
 };
 
 /** Long-bone segments alongside plates, screws and washers. */
-export const orthopedics: Theme = {
+export const orthopedics: ModuleTheme = {
   id: 'orthopedics',
   name: 'Orthopedics',
   industry: 'Medical Technology',
@@ -151,7 +151,7 @@ export const orthopedics: Theme = {
 };
 
 /** Double helices, one per module, turning in place. */
-export const helix: Theme = {
+export const helix: ModuleTheme = {
   id: 'helix',
   name: 'DNA Helix',
   industry: 'Medical Technology',
@@ -188,7 +188,7 @@ export const helix: Theme = {
 };
 
 /** Ball-and-stick compounds with orbiting satellites. */
-export const molecule: Theme = {
+export const molecule: ModuleTheme = {
   id: 'molecule',
   name: 'Molecule',
   industry: 'Medical Technology',

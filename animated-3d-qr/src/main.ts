@@ -1,9 +1,9 @@
 import './style.css';
 import { buildMatrix, drawFlat, type Ecc, type QrMatrix } from './qr/matrix';
-import { verifyRender } from './qr/verify';
-import { buildCode, type BuiltCode } from './scene/build';
-import { Viewer } from './scene/viewer';
-import { THEMES, getTheme, themesByIndustry } from './themes';
+import { verifyRender, type VerifyResult } from './qr/verify';
+import { buildCode } from './scene/build';
+import { Viewer, type ViewName } from './scene/viewer';
+import { ARBOR, CLASSIC, THEMES, getTheme } from './themes';
 import { renderVideo } from './export/video';
 import { renderGif } from './export/gif';
 import { exportGlb, exportUsdz } from './export/model';
@@ -24,38 +24,53 @@ interface State {
   seed: number;
   solidFinders: boolean;
   moduleTiles: boolean;
+  autoRotate: boolean;
 }
 
 const DEFAULTS: State = {
   text: 'https://github.com/IouSC',
   ecc: 'H',
-  theme: 'spine',
+  theme: ARBOR[0].id,
   height: 1,
   speed: 1,
   seed: 7,
   solidFinders: true,
   moduleTiles: true,
+  autoRotate: true,
 };
+
+// Someone who has asked their system for less motion gets a still tree.
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) DEFAULTS.autoRotate = false;
+
+const STORE = 'arbor';
 
 function loadState(): State {
   const state = { ...DEFAULTS };
-  const params = new URLSearchParams(location.hash.slice(1));
-  const stored = params.size ? params : new URLSearchParams(localStorage.getItem('a3dqr') ?? '');
+  const fromHash = new URLSearchParams(location.hash.slice(1));
+  let saved = '';
+  try {
+    saved = localStorage.getItem(STORE) ?? '';
+  } catch {
+    /* private mode: start from defaults */
+  }
+  const stored = fromHash.size ? fromHash : new URLSearchParams(saved);
   const text = stored.get('text');
   if (text) state.text = text;
   const ecc = stored.get('ecc');
   if (ecc && 'LMQH'.includes(ecc)) state.ecc = ecc as Ecc;
   const theme = stored.get('theme');
-  if (theme) state.theme = theme;
+  if (theme && THEMES.some((t) => t.id === theme)) state.theme = theme;
   const num = (key: string, min: number, max: number, fallback: number) => {
-    const v = Number(stored.get(key));
-    return Number.isFinite(v) && v >= min && v <= max ? v : fallback;
+    const raw = stored.get(key);
+    const v = Number(raw);
+    return raw !== null && Number.isFinite(v) && v >= min && v <= max ? v : fallback;
   };
   state.height = num('height', 0.4, 2.2, state.height);
   state.speed = num('speed', 0, 2.5, state.speed);
   state.seed = num('seed', 0, 1e9, state.seed);
   if (stored.get('solid') !== null) state.solidFinders = stored.get('solid') === '1';
   if (stored.get('tiles') !== null) state.moduleTiles = stored.get('tiles') === '1';
+  if (stored.get('turn') !== null) state.autoRotate = stored.get('turn') === '1';
   return state;
 }
 
@@ -69,10 +84,18 @@ function persist(state: State) {
     seed: String(state.seed),
     solid: state.solidFinders ? '1' : '0',
     tiles: state.moduleTiles ? '1' : '0',
+    turn: state.autoRotate ? '1' : '0',
   });
-  localStorage.setItem('a3dqr', params.toString());
+  try {
+    localStorage.setItem(STORE, params.toString());
+  } catch {
+    /* nothing to do */
+  }
   history.replaceState(null, '', `#${params.toString()}`);
 }
+
+const hex = (colour: number) => `#${colour.toString(16).padStart(6, '0')}`;
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const state = loadState();
 const canvas = el<HTMLCanvasElement>('view');
@@ -81,90 +104,119 @@ let matrix: QrMatrix | null = null;
 let busy = false;
 
 // ------------------------------------------------------------------ inputs --
-const textInput = el<HTMLTextAreaElement>('text');
+const textInput = el<HTMLInputElement>('text');
 const eccSelect = el<HTMLSelectElement>('ecc');
 const heightInput = el<HTMLInputElement>('height');
 const speedInput = el<HTMLInputElement>('speed');
 const solidInput = el<HTMLInputElement>('solid-finders');
 const tilesInput = el<HTMLInputElement>('module-tiles');
-const themeList = el('themes');
+const turnInput = el<HTMLInputElement>('auto-rotate');
 
 textInput.value = state.text;
 eccSelect.value = state.ecc;
-heightInput.value = String(state.height);
 speedInput.value = String(state.speed);
 solidInput.checked = state.solidFinders;
 tilesInput.checked = state.moduleTiles;
+turnInput.checked = state.autoRotate;
 
-function renderThemePicker() {
-  themeList.innerHTML = '';
-  for (const { industry, themes } of themesByIndustry()) {
-    const label = document.createElement('div');
-    label.className = 'theme-industry';
-    label.textContent = industry;
-    themeList.append(label);
-    for (const theme of themes) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'theme';
-      button.textContent = theme.name;
-      if (theme.style === 'organism') {
-        const badge = document.createElement('em');
-        badge.className = 'theme-style';
-        badge.textContent = 'one piece';
-        badge.title = 'A single connected structure whose extremities land on the modules';
-        button.append(badge);
-      }
-      button.dataset.theme = theme.id;
-      button.setAttribute('aria-pressed', String(theme.id === state.theme));
-      button.addEventListener('click', () => {
-        state.theme = theme.id;
-        renderThemePicker();
-        rebuild();
-      });
-      themeList.append(button);
-    }
+/** A tiny canopy seen from above: what each season's code will look like. */
+function swatch(dark: number, light: number, accent: number): string {
+  const pattern = '1011001101110100101101011';
+  let dots = '';
+  for (let i = 0; i < 25; i++) {
+    const on = pattern[i] === '1';
+    const fill = on ? dark : i % 7 === 3 ? accent : light;
+    dots += `<circle cx="${6 + (i % 5) * 8.5}" cy="${6 + Math.floor(i / 5) * 8.5}" r="4.9" fill="${hex(fill)}"/>`;
   }
-  el('theme-blurb').textContent = getTheme(state.theme).blurb;
+  return `<svg viewBox="0 0 46 46" aria-hidden="true"><rect width="46" height="46" fill="${hex(light)}"/>${dots}</svg>`;
+}
+
+function renderPickers() {
+  const seasons = el('seasons');
+  seasons.innerHTML = '';
+  for (const theme of ARBOR) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'season';
+    button.innerHTML = `${swatch(...theme.swatch)}<span>${escapeHtml(theme.name)}</span>`;
+    button.setAttribute('aria-pressed', String(theme.id === state.theme));
+    button.addEventListener('click', () => chooseTheme(theme.id));
+    seasons.append(button);
+  }
+  const classics = el('classics');
+  classics.innerHTML = '';
+  for (const theme of CLASSIC) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.textContent = theme.name;
+    button.setAttribute('aria-pressed', String(theme.id === state.theme));
+    button.addEventListener('click', () => chooseTheme(theme.id));
+    classics.append(button);
+  }
+}
+
+function chooseTheme(id: string) {
+  if (id === state.theme) return;
+  state.theme = id;
+  renderPickers();
+  rebuild(true);
 }
 
 // ------------------------------------------------------------------ build ---
-function rebuild() {
+function rebuild(intro: boolean) {
   const theme = getTheme(state.theme);
+  const isTree = theme.style === 'organism';
   matrix = buildMatrix(state.text.trim(), state.ecc);
-  const built: BuiltCode = buildCode(matrix, theme, {
+  const built = buildCode(matrix, theme, {
     seed: state.seed,
     heightScale: state.height,
     solidFinders: state.solidFinders,
     moduleTiles: state.moduleTiles,
     quiet: 4,
   });
-  viewer.setCode(built, theme);
+  viewer.setCode(built, theme, { intro });
   viewer.speed = state.speed;
-  el('qr-stats').innerHTML =
-    `Version <b>${matrix.version}</b> · <b>${matrix.size}×${matrix.size}</b> modules · ` +
-    `<b>${matrix.darkCount}</b> dark · ECC <b>${matrix.ecc}</b>`;
-  el('scene-stats').textContent = `${built.instances.toLocaleString()} animated pieces`;
-  el('badge-theme').textContent = `${theme.name} · ${theme.industry}`;
-  setVerifyMessage('Renders the top-down view and decodes it with a real QR reader.', '');
+  viewer.autoRotate = state.autoRotate;
+
+  const root = document.documentElement.style;
+  const accent = isTree ? theme.swatch[0] : theme.palette.structure;
+  root.setProperty('--accent', hex(accent));
+  root.setProperty('--leaf', hex(isTree ? theme.swatch[0] : theme.palette.structure));
+  root.setProperty('--bloom', hex(isTree ? theme.swatch[1] : theme.palette.ground));
+  document.body.style.background = hex(theme.palette.background);
+  el('veil').style.background = hex(theme.palette.background);
+
+  el('blurb').textContent = theme.blurb;
+  el('qr-stats').textContent =
+    `Version ${matrix.version} · ${matrix.size}×${matrix.size} modules · ` +
+    `${built.instances.toLocaleString()} pieces`;
+  el('classic-options').hidden = isTree;
+  heightInput.min = isTree ? '0.7' : '0.4';
+  heightInput.max = isTree ? '1.5' : '2.2';
+  state.height = Math.min(Number(heightInput.max), Math.max(Number(heightInput.min), state.height));
+  heightInput.value = String(state.height);
+  el('height-value').textContent = `${state.height.toFixed(2)}×`;
   persist(state);
+  // Let the tree finish growing before borrowing the renderer to check it.
+  scheduleCheck(intro ? 3700 : 500);
 }
 
 let debounce = 0;
 textInput.addEventListener('input', () => {
   state.text = textInput.value;
   clearTimeout(debounce);
-  debounce = window.setTimeout(rebuild, 350);
+  debounce = window.setTimeout(() => rebuild(false), 400);
 });
 eccSelect.addEventListener('change', () => {
   state.ecc = eccSelect.value as Ecc;
-  rebuild();
+  rebuild(false);
 });
 heightInput.addEventListener('input', () => {
   state.height = Number(heightInput.value);
   el('height-value').textContent = `${state.height.toFixed(2)}×`;
   clearTimeout(debounce);
-  debounce = window.setTimeout(rebuild, 120);
+  debounce = window.setTimeout(() => rebuild(false), 140);
 });
 speedInput.addEventListener('input', () => {
   state.speed = Number(speedInput.value);
@@ -174,72 +226,93 @@ speedInput.addEventListener('input', () => {
 });
 solidInput.addEventListener('change', () => {
   state.solidFinders = solidInput.checked;
-  rebuild();
+  rebuild(false);
 });
 tilesInput.addEventListener('change', () => {
   state.moduleTiles = tilesInput.checked;
-  rebuild();
-  if (!state.moduleTiles) {
-    setVerifyMessage(
-      'Tiles off — the code now depends on the sculpture\'s own silhouette. Run <b>Verify it scans</b> before you publish it.',
-      'bad',
-    );
-  }
+  rebuild(false);
+});
+turnInput.addEventListener('change', () => {
+  state.autoRotate = turnInput.checked;
+  viewer.autoRotate = state.autoRotate;
+  persist(state);
 });
 el('shuffle').addEventListener('click', () => {
   state.seed = Math.floor(Math.random() * 1e9);
-  rebuild();
+  rebuild(true);
 });
 
-// ------------------------------------------------------------------- view ---
-const toggleView = el<HTMLButtonElement>('toggle-view');
-toggleView.addEventListener('click', () => {
-  const next = viewer.getMode() === 'top' ? 'studio' : 'top';
-  viewer.setMode(next);
-  toggleView.textContent = next === 'top' ? '3D view' : 'Top view';
-  toggleView.setAttribute('aria-pressed', String(next === 'top'));
-  el('badge-mode').textContent = next === 'top' ? 'Top view · scannable' : '3D view';
-  el('stage-hint').textContent =
-    next === 'top' ? 'This is what a scanner sees' : 'Drag to orbit · scroll to zoom';
-});
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-function setVerifyMessage(html: string, tone: 'good' | 'bad' | '') {
-  const node = el('verify-result');
-  node.innerHTML = html;
-  node.className = `hint${tone ? ` ${tone}` : ''}`;
+// ------------------------------------------------------------------ views ---
+const viewButtons = [...document.querySelectorAll<HTMLButtonElement>('#views button')];
+function showView(view: ViewName) {
+  for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.view === view));
 }
+for (const button of viewButtons) {
+  button.addEventListener('click', () => viewer.flyTo(button.dataset.view as ViewName));
+}
+viewer.onViewChange = (view) => showView(view);
+el('reveal').addEventListener('click', () => {
+  viewer.playReveal();
+  showView('hero');
+});
 
-async function verifyNow(pixels = 900) {
+// Keep the tree framed in whatever the interface leaves uncovered.
+const panel = el('panel');
+const compact = matchMedia('(max-width: 760px)');
+function layout() {
+  const box = panel.getBoundingClientRect();
+  viewer.setInsets(
+    compact.matches
+      ? { left: 0, right: 0, top: 64, bottom: Math.max(90, innerHeight - box.top + 10) }
+      : { left: box.right + 10, right: 0, top: 30, bottom: 84 },
+  );
+}
+if (compact.matches) panel.classList.add('folded');
+el('panel-grip').addEventListener('click', () => panel.classList.toggle('folded'));
+panel.addEventListener('transitionend', layout);
+compact.addEventListener('change', layout);
+
+// ------------------------------------------------------------ scan checking --
+const statusPill = el<HTMLButtonElement>('scan-status');
+const statusLabel = el('scan-label');
+let checkTimer = 0;
+let checkRun = 0;
+
+async function verifyNow(pixels = 900): Promise<VerifyResult> {
   if (!matrix) return { ok: false, decoded: null, matches: false };
   const shot = await viewer.renderFrame({ width: pixels, height: pixels, top: true, motion: 0 });
   return verifyRender(shot, matrix.text);
 }
 
-el('verify').addEventListener('click', async () => {
-  setVerifyMessage('Rendering the top-down view…', '');
-  const result = await verifyNow();
-  if (result.matches) {
-    setVerifyMessage(
-      `✅ Decoded from the top-down render — this sculpture scans${result.at ? ` (read at ${result.at}px)` : ''}.`,
-      'good',
-    );
-  } else if (result.ok) {
-    setVerifyMessage(
-      `⚠️ Something decoded, but as <b>${escapeHtml((result.decoded ?? '').slice(0, 60))}</b>. Reshuffle the layout or lower the height.`,
-      'bad',
-    );
-  } else {
-    setVerifyMessage(
-      '❌ No read. Turn on <b>embossed module tiles</b> and <b>solid corner markers</b>, keep error correction at <b>H</b>, or lower the height.',
-      'bad',
-    );
+function scheduleCheck(delay: number) {
+  clearTimeout(checkTimer);
+  statusPill.dataset.state = 'checking';
+  statusLabel.textContent = 'Checking…';
+  checkTimer = window.setTimeout(runCheck, delay);
+}
+
+/** Decode the canopy from above with a real reader, and say so honestly. */
+async function runCheck() {
+  if (busy) {
+    scheduleCheck(800);
+    return;
   }
-});
+  const run = ++checkRun;
+  const result = await verifyNow();
+  if (run !== checkRun) return;
+  if (result.matches) {
+    statusPill.dataset.state = 'ok';
+    statusLabel.textContent = 'Scans from above';
+  } else {
+    statusPill.dataset.state = 'bad';
+    statusLabel.textContent = result.ok ? 'Reads as something else' : 'Does not scan yet';
+  }
+}
+statusPill.addEventListener('click', () => scheduleCheck(0));
 
 // ----------------------------------------------------------------- export ---
+const sheet = el('sheet');
+const backdrop = el('sheet-backdrop');
 const progress = el('progress');
 const progressBar = el('progress-bar');
 const overlay = el('overlay');
@@ -250,6 +323,14 @@ const resultLabel = el('result-label');
 const shareButton = el<HTMLButtonElement>('result-share');
 const downloadButton = el<HTMLButtonElement>('result-download');
 const exportButtons = [...document.querySelectorAll<HTMLButtonElement>('.exports button')];
+
+function openSheet(open: boolean) {
+  sheet.hidden = !open;
+  backdrop.hidden = !open;
+}
+el('export-open').addEventListener('click', () => openSheet(true));
+el('sheet-close').addEventListener('click', () => openSheet(false));
+backdrop.addEventListener('click', () => !busy && openSheet(false));
 
 let pending: { blob: Blob; filename: string } | null = null;
 
@@ -278,25 +359,23 @@ const prettySize = (bytes: number) =>
  * tap (iOS drops the user gesture across a long render), so anything that took
  * a while is offered through the result card instead of shared automatically.
  */
-async function deliver(blob: Blob, filename: string, immediate: boolean) {
+async function deliver(blob: Blob, filename: string) {
   pending = { blob, filename };
   resultCard.hidden = false;
-  resultLabel.innerHTML = `<b>${filename}</b> · ${prettySize(blob.size)}`;
+  resultLabel.innerHTML = `<b>${escapeHtml(filename)}</b> · ${prettySize(blob.size)}`;
   const shareable = canShareFiles([new File([blob], filename, { type: blob.type })]);
   shareButton.hidden = !shareable;
-  if (immediate && !shareable) {
+  if (!shareable) {
     downloadBlob(blob, filename);
     status.textContent = `Saved ${filename}.`;
     return;
   }
-  status.innerHTML = shareable
-    ? 'Ready — tap <b>Share…</b> to save it to Photos or send it on.'
-    : 'Ready — tap <b>Download</b> to save it.';
+  status.innerHTML = 'Ready — tap <b>Share…</b> to save it to Photos or send it on.';
 }
 
 shareButton.addEventListener('click', async () => {
   if (!pending) return;
-  const how = await shareOrDownload(pending.blob, pending.filename, 'Animated 3D QR code');
+  const how = await shareOrDownload(pending.blob, pending.filename, 'A link, grown into a tree');
   status.textContent = how === 'shared' ? 'Shared.' : `Saved ${pending.filename}.`;
 });
 downloadButton.addEventListener('click', () => {
@@ -305,17 +384,26 @@ downloadButton.addEventListener('click', () => {
   status.textContent = `Saved ${pending.filename}.`;
 });
 
-function filename(extension: string) {
-  return `${slugify(state.text)}-${state.theme}.${extension}`;
+function filename(extension: string, suffix = '') {
+  return `${slugify(state.text)}-${state.theme}${suffix}.${extension}`;
 }
 
-async function run(label: string, task: () => Promise<{ blob: Blob; extension: string }>, immediate = true) {
+/** Pixel size for the chosen shape; `size` is the short side. */
+function frameSize(): { width: number; height: number } {
+  const aspect = Number(el<HTMLSelectElement>('video-shape').value);
+  const size = Number(el<HTMLSelectElement>('video-size').value);
+  return aspect >= 1
+    ? { width: Math.round(size * aspect), height: size }
+    : { width: size, height: Math.round(size / aspect) };
+}
+
+async function run(label: string, task: () => Promise<{ blob: Blob; name: string }>) {
   if (busy) return;
   setBusy(true, label);
   resultCard.hidden = true;
   try {
-    const { blob, extension } = await task();
-    await deliver(blob, filename(extension), immediate);
+    const { blob, name } = await task();
+    await deliver(blob, name);
   } catch (error) {
     console.error(error);
     status.textContent = `Export failed: ${(error as Error).message}`;
@@ -325,61 +413,73 @@ async function run(label: string, task: () => Promise<{ blob: Blob; extension: s
 }
 
 el('export-video').addEventListener('click', () =>
-  run('Rendering video…', async () => {
-    const size = Number(el<HTMLSelectElement>('video-size').value);
+  run('Filming the reveal…', async () => {
     const seconds = Number(el<HTMLSelectElement>('video-seconds').value);
-    const result = await renderVideo(viewer, { width: size, height: size, fps: 30, seconds }, setProgress);
-    return { blob: result.blob, extension: result.extension };
+    const result = await renderVideo(viewer, { ...frameSize(), fps: 30, seconds }, setProgress);
+    return { blob: result.blob, name: filename(result.extension) };
   }),
 );
 
 el('export-gif').addEventListener('click', () =>
-  run('Building GIF…', async () => {
+  run('Building the GIF…', async () => {
     const seconds = Math.min(6, Number(el<HTMLSelectElement>('video-seconds').value));
     const blob = await renderGif(viewer, { size: 480, fps: 15, seconds }, setProgress);
-    return { blob, extension: 'gif' };
+    return { blob, name: filename('gif') };
+  }),
+);
+
+el('export-hero').addEventListener('click', () =>
+  run('Taking its portrait…', async () => {
+    const { width, height } = frameSize();
+    const scale = 2048 / Math.max(width, height);
+    const shot = await viewer.renderFrame({
+      width: Math.round(width * scale),
+      height: Math.round(height * scale),
+      view: 'hero',
+    });
+    return { blob: await canvasToBlob(shot, 'image/png'), name: filename('png', '-tree') };
   }),
 );
 
 el('export-png').addEventListener('click', () =>
-  run('Rendering still…', async () => {
+  run('Looking straight down…', async () => {
     const shot = await viewer.renderFrame({ width: 2048, height: 2048, top: true, motion: 0 });
-    return { blob: await canvasToBlob(shot, 'image/png'), extension: 'png' };
+    return { blob: await canvasToBlob(shot, 'image/png'), name: filename('png', '-scan') };
   }),
 );
 
 el('export-flat').addEventListener('click', () =>
-  run('Drawing QR…', async () => {
+  run('Drawing the plain code…', async () => {
     if (!matrix) throw new Error('Nothing to export yet');
     const flat = drawFlat(matrix, document.createElement('canvas'), { pixels: 2048 });
-    return { blob: await canvasToBlob(flat, 'image/png'), extension: 'png' };
+    return { blob: await canvasToBlob(flat, 'image/png'), name: filename('png', '-plain') };
   }),
 );
 
 el('export-usdz').addEventListener('click', () =>
-  run('Baking USDZ…', async () => {
+  run('Packing it for AR…', async () => {
     if (!viewer.built) throw new Error('Nothing to export yet');
-    return { blob: await exportUsdz(viewer.built.group), extension: 'usdz' };
+    return { blob: await exportUsdz(viewer.built.group), name: filename('usdz') };
   }),
 );
 
 el('export-glb').addEventListener('click', () =>
-  run('Baking GLB…', async () => {
+  run('Packing the model…', async () => {
     if (!viewer.built) throw new Error('Nothing to export yet');
-    return { blob: await exportGlb(viewer.built.group), extension: 'glb' };
+    return { blob: await exportGlb(viewer.built.group), name: filename('glb') };
   }),
 );
 
 // ------------------------------------------------------------------ start ---
-el('height-value').textContent = `${state.height.toFixed(2)}×`;
 el('speed-value').textContent = `${state.speed.toFixed(2)}×`;
-renderThemePicker();
-rebuild();
+renderPickers();
 viewer.resize();
-viewer.setMode('studio');
+layout();
+rebuild(true);
 viewer.start();
+requestAnimationFrame(() => el('veil').classList.add('clear'));
 
-// Automation/debug hook: drives the same code paths the UI buttons do.
+// Automation/debug hook: drives the same code paths the UI does.
 (window as unknown as { qrStudio: unknown }).qrStudio = {
   themes: THEMES.map((t) => t.id),
   state,
@@ -387,39 +487,42 @@ viewer.start();
     return matrix;
   },
   verify: (pixels?: number) => verifyNow(pixels),
-  setTheme(id: string) {
-    state.theme = id;
-    renderThemePicker();
-    rebuild();
-  },
-  setText(text: string) {
-    state.text = text;
-    textInput.value = text;
-    rebuild();
-  },
-  setHeight(value: number) {
-    state.height = value;
-    heightInput.value = String(value);
-    rebuild();
-  },
-  setSolidFinders(on: boolean) {
-    state.solidFinders = on;
-    solidInput.checked = on;
-    rebuild();
-  },
-  setModuleTiles(on: boolean) {
-    state.moduleTiles = on;
-    tilesInput.checked = on;
-    rebuild();
-  },
-  viewer,
-  /** Decode the plain 2D code — a control for the render-based check. */
+  /** Decode any canvas against the current text — for diagnosing a render. */
+  decode: (source: HTMLCanvasElement) => verifyRender(source, matrix ? matrix.text : ''),
   verifyFlat(pixels = 1000) {
     if (!matrix) return { ok: false, decoded: null, matches: false };
     const flat = drawFlat(matrix, document.createElement('canvas'), { pixels });
     return verifyRender(flat, matrix.text);
   },
+  setTheme(id: string) {
+    state.theme = id;
+    renderPickers();
+    rebuild(false);
+  },
+  setText(text: string) {
+    state.text = text;
+    textInput.value = text;
+    rebuild(false);
+  },
+  setHeight(value: number) {
+    state.height = value;
+    rebuild(false);
+  },
+  setSolidFinders(on: boolean) {
+    state.solidFinders = on;
+    solidInput.checked = on;
+    rebuild(false);
+  },
+  setModuleTiles(on: boolean) {
+    state.moduleTiles = on;
+    tilesInput.checked = on;
+    rebuild(false);
+  },
+  viewer,
 };
 
-new ResizeObserver(() => viewer.resize()).observe(canvas.parentElement ?? canvas);
+new ResizeObserver(() => {
+  viewer.resize();
+  layout();
+}).observe(canvas.parentElement ?? canvas);
 window.addEventListener('beforeunload', () => viewer.dispose());

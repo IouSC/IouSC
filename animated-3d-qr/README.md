@@ -1,99 +1,96 @@
-# Animated 3D QR Studio
+# Arbor — living QR codes
 
-Turn a link into an **animated 3D sculpture that is still a working QR code when
-you look at it from straight above** — then export it as an MP4, GIF, PNG, GLB
-or USDZ you can carry around on an iPhone.
+Grow a link into a tree. From any side it is a tree in blossom on a floating
+island; from straight above, its canopy is a working QR code. Export the
+reveal as a video, a GIF, a still, or an AR model for iPhone.
 
-Same idea as the tree-shaped animated codes you may have seen, with one
-difference: the sculpture is **pluggable**, so the code can be built out of
-whatever your industry actually cares about. Eleven styles ship today,
-including five for medical technology.
+![A cherry tree in blossom on a floating island](docs/hero.jpg)
 
-Themes come in two kinds, and each declares which it is:
+## The idea
 
-- **Per-module** (ten of them) — one self-contained object per dark module: a
-  vertebra, a tooth, a gear. Nothing crosses a cell boundary, so scannability
-  is structural and adding a theme cannot break a code.
-- **One piece** (marked in the picker) — a *single connected structure* whose
-  extremities land on the modules. **Banyan** is one tree, not a field of
-  little trees: a braided trunk, a domed crown, and prop roots holding it up.
+A QR code is read from directly above, and a scanner only asks one thing of
+every module: is it dark or light?
 
-```
-              ▲  studio view                    ▲  top view
-              │  trees / vertebrae / gears      │  a plain, scannable QR code
-              │  swaying, spinning, growing     │  (this is what a camera reads)
-```
+The obvious way to build a tree out of that is to put foliage on the dark
+modules and leave the light ones empty. It does not work. The branches have to
+cross the gaps, and anything drawn over a light module — even a twig 5 % of a
+module wide — stops the code scanning. You end up with a field of little
+trees, or a thicket of poles, but not a tree.
 
-![The ten sculpture styles, all encoding the same link](docs/themes.png)
+Arbor paints the light modules too. **Dark leaf and pale blossom together make
+one continuous canopy.** From above, that canopy is the code. Underneath it,
+the trunk and boughs are free to fork and sprawl like a real tree's, because
+nothing under a closed canopy can be seen from the sky.
 
----
+![The reveal: flat code, dolly out, tree](docs/reveal.jpg)
 
-## Why it scans
+Every clip opens flat on the code, pulls back through a dolly zoom as the
+camera tilts, circles the tree down to eye level, and closes flat on the code
+again — so the first and last frame of any export is something you can scan.
 
-A QR reader only cares about one thing: seen from above, is each dark module
-dark and each light module light? So the renderer treats the top-down
-orthographic projection as the source of truth.
+## Seasons
 
-| Rule | How it is enforced |
-| --- | --- |
-| Every dark module is covered | Each dark module is embossed with a flat tile (98 % of a cell) that the sculpture stands on — so the top-down silhouette *is* the code, whatever the theme does above it |
-| Light modules stay light | Themes keep their geometry inside the module footprint (~0.8 of a cell), sway amplitudes are small, and nothing is placed on a light module |
-| Corner markers are unmistakable | The three finder patterns are rendered as solid platforms by default |
-| Motion never breaks a read | The top view (and the first/last frame of every clip) uses the **neutral pose** — animation amplitude ramps to zero |
-| Shadows never fake a dark module | The view fades to flat, shadowless lighting as the camera flattens |
-| A bright accent can't punch a hole in a module | Every module colour is pulled below a fixed luminance for the scanning view, so chrome, enamel and glowing windows are safe |
-| Trust, but verify | **Verify it scans** renders the top-down frame and decodes it with a real QR decoder ([jsQR](https://github.com/cozmo/jsQR)) |
+![Four seasons, and what a scanner sees of each](docs/seasons.jpg)
 
-Error correction defaults to level **H** (30 % recoverable), which is what makes
-a sculpted code forgiving in the real world.
+| | Dark modules | Light modules | Falling |
+| --- | --- | --- | --- |
+| **Sakura** | deep green leaf | cherry blossom | petals |
+| **Magnolia** | glossy summer leaf | cream bloom | petals |
+| **Maple** | burgundy and ember | pale gold | leaves |
+| **Frost** | dark evergreen | fresh snow | snow |
 
-Turning **embossed module tiles** off gives pure floating shapes. It reads for
-square-footprint themes like Blocks, but rounded silhouettes (trees, vertebrae,
-molecules) leave gaps between modules that decoders often refuse — always run
-*Verify it scans* before publishing a tile-less code.
+Each tree is grown from the link itself: the code decides where leaf and
+blossom go, and a seed decides everything else — how the trunk leans, where the
+boughs fork, how the crown bulges. *Regrow* tries another seed.
 
----
+## Keeping it scannable
 
-## Styles
+Looking like a tree and reading like a code pull in opposite directions. These
+are the things that reconcile them, all found by measuring rather than
+guessing:
 
-| Style | Industry | What each module becomes |
+- **A closed canopy.** Every module in the code and its quiet zone carries a
+  clump, so there is never a gap to see the wood through.
+- **Cushions, not balls.** Round clumps must overlap heavily to close a
+  canopy, and wherever two overlap the taller one wins — so on a domed crown
+  every module edge slides downhill. The clumps over the code have a
+  rounded-square footprint only slightly wider than a module, which pins the
+  edges in place however steep the crown is. That is what lets the crown be a
+  real dome instead of a tabletop.
+- **Everything underneath stays underneath.** Inner foliage is placed against
+  the lowest point of the canopy around it, never the height at its centre.
+- **A scanning look.** As the camera flattens, light goes shadowless, leaf
+  tones even out and darken, blossom pales, falling petals vanish, and wind
+  only ever moves clumps vertically — which, seen from above, moves nothing.
+- **An orthographic top view.** The scan frames have no perspective, so the
+  dome does not distort the code.
+- **Supersampled captures.** A canopy is all small silhouettes; it was their
+  aliasing, not the tree, that made marginal frames fail.
+- **Verified, not assumed.** The pill in the corner renders the top view and
+  decodes it with a real QR reader ([jsQR](https://github.com/cozmo/jsQR)) at
+  several sizes, every time the tree changes.
+
+## Taking it with you
+
+| Export | Format | For |
 | --- | --- | --- |
-| **Blocks** | Universal | Extruded modules with bevelled caps — the safest, highest-contrast look |
-| **Forest** | Nature & sustainability | Broadleaf canopies and conifers swaying in the wind |
-| **Banyan** *(one piece)* | Nature & sustainability | A single tree: braided trunk, domed crown, aerial roots |
-| **Spine** | Medical technology | Vertebral bodies, intervertebral discs, pedicles, spinous processes |
-| **Dental** | Medical technology | Crowns and cusps on roots, with titanium implants mixed in |
-| **Orthopedics** | Medical technology | Long-bone segments plus screws turning in their washers |
-| **DNA Helix** | Medical technology | Double helices with base-pair rungs, rotating in place |
-| **Molecule** | Medical technology | Ball-and-stick compounds with orbiting satellites |
-| **Skyline** | Architecture & real estate | Setback towers, glowing window bands, antenna masts |
-| **Gearworks** | Manufacturing & robotics | Toothed wheels that counter-rotate like a real gear train |
-| **Circuit** | Electronics & semiconductors | Chip packages, electrolytics and pulsing status LEDs |
+| **Video** | MP4 (H.264), square, story, portrait or wide | Photos, Messages, Instagram, a booth screen |
+| **GIF** | GIF | email, Slack, chat |
+| **Portrait of the tree** | PNG | a still of the 3D view |
+| **Scan still** | PNG, 2048² | the top view, straight down |
+| **AR for iPhone** | USDZ | Quick Look places the tree on your desk |
+| **3D model** | GLB | Blender, Unity, the web |
+| **Plain QR** | PNG | a print-safe fallback |
 
-Adding your own is a single file — see [Writing a theme](#writing-a-theme).
+On an iPhone, exports go through the share sheet: tap **Share…** when a file
+is ready and choose *Save Video* or *Save Image*.
 
----
+## Classic sculptures
 
-## Exports, and getting them onto an iPhone
-
-| Export | Format | Use it for |
-| --- | --- | --- |
-| **Animated video** | MP4 (H.264) via WebCodecs; MediaRecorder fallback | Instagram, LinkedIn, Messages, a screen in a booth |
-| **Animated GIF** | GIF | Email signatures, Slack, chat |
-| **Top-view PNG** | PNG, 2048² | The scannable still, rendered from the 3D scene |
-| **Plain QR PNG** | PNG, 2048² | Print-safe fallback, no 3D at all |
-| **USDZ** | USDZ | **AR Quick Look** — tap it on an iPhone and the code stands on your desk |
-| **GLB** | glTF binary | Blender, Unity, three.js, product pages |
-
-On iPhone the app uses the **Web Share API**: after an export finishes, tap
-**Share…** and pick *Save Video* / *Save Image* to drop it into Photos, or send
-it straight to a chat. (The share sheet is opened from that second tap on
-purpose — iOS discards the original tap's permission during a long render.)
-
-Every clip starts and ends flat on the code, so a viewer can always scan the
-first or last frame — and a paused video is a working QR code.
-
----
+The earlier style is still here under **More**: one small object on every dark
+module, standing on a plate — vertebrae, teeth, bone screws, helices,
+molecules, towers, gears, chips. They are simpler and stricter than the trees,
+and useful when the subject matters more than the scene.
 
 ## Running it
 
@@ -104,140 +101,48 @@ npm run build      # typecheck + production bundle into dist/
 npm run preview    # serve the production bundle on :4173
 ```
 
-End-to-end check (headless Chromium: decodes every theme from the top view and
-runs each exporter):
+The end-to-end check drives a headless browser through every theme and every
+exporter, decoding each top view as it goes:
 
 ```bash
 npm run build && npm run preview &
 node scripts/smoke.mjs http://localhost:4173/
 ```
 
-Settings live in the URL hash, so a configured code is a shareable link.
-
----
-
-## Why a single organism is built the way it is
-
-A one-piece theme cannot simply grow a tree and hope. Measured, not assumed:
-**anything drawn above the plate and over a light module stops the code being
-readable** — a limb 0.05 modules wide (5 % of a cell) leaves every module
-centre reading correctly and still defeats the decoder's pattern detection.
-Straight branches sprawling across the code, however delicate, are not
-compatible with scanning it from above.
-
-So the structure is built in two halves:
-
-- **Above the plate**, a limb may only step between dark modules that share an
-  edge — where the code's own tiles hide it completely.
-- The dark modules of a QR code are not one region: a 29 × 29 code typically
-  breaks into ~60 islands, 25 of them a single module. Each island therefore
-  drops **one vertical stem** — invisible from above, since it stands on a dark
-  module — and the islands are joined **under the plate**, out of sight.
-
-Which is exactly how a banyan works, so that is what the first one-piece theme
-is. The constraint chose the species.
-
-## Writing a theme
-
-A theme is declarative: it lists the parts it needs, then, for each dark
-module, emits placements. The builder batches everything into one
-`InstancedMesh` per part and animates the instance matrices, so a 45×45 code
-with several thousand pieces still runs at 60 fps.
-
-```ts
-import type { Theme } from './types';
-import { ball, stem } from './common';
-import { rand } from '../util/rng';
-
-export const lollipops: Theme = {
-  id: 'lollipops',
-  name: 'Lollipops',
-  industry: 'Retail',
-  blurb: 'One sweet per module.',
-  palette: { background: 0xeef0f3, ground: 0xf8f9fb, structure: 0x22262e },
-  maxHeight: 1.6,
-  parts: () => [
-    { name: 'stick', geometry: stem(0.05, 0.06, 6), color: 0x2b3038 },
-    { name: 'candy', geometry: ball(0.38, 14, 10), color: 0x263043 },
-  ],
-  build(ctx, out) {
-    const { rng, x, z } = ctx;                      // x/z are the module centre
-    const h = rand(rng, 0.5, 1.1);
-    const anim = { kind: 'sway' as const, amp: 0.06, speed: 1, phase: rng() * 6.28, pivotY: 0 };
-    out.push({ part: 0, position: [x, 0, z], scale: [1, h, 1], anim });
-    out.push({ part: 1, position: [x, h + 0.3, z], anim });
-  },
-};
-```
-
-Register it in `src/themes/index.ts` and it appears in the picker, grouped by
-`industry`.
-
-A one-piece theme instead declares `style: 'organism'` and implements
-`grow(ctx, out)`, which is called once with every dark module as a target and
-emits the whole sculpture in world space. `src/scene/skeleton.ts` does the
-structural work — islands, spanning limbs, stems and hidden roots — so a new
-one-piece theme is mostly a matter of what you hang on it.
-
-Two rules keep a theme scannable:
-
-1. **Stay inside the cell.** Anything visible from above should sit within
-   roughly a 0.8-unit footprint centred on `(ctx.x, ctx.z)` — a module is 1 unit
-   wide, so wider geometry bleeds onto a light neighbour.
-2. **Cover the middle.** Decoders sample the centre of a module, so a ring of
-   parts with a hole in the middle (a bare helix, say) needs something crossing
-   the centre. This is what keeps a theme readable with the embossed tiles
-   switched off.
-
-`ctx` also carries `role` (whether the module is part of a finder, timing or
-alignment pattern), `neighbours`, `noise` and `radial`, if you want the sculpture
-to react to the structure of the code.
-
-Motion kinds available per placement: `sway` (tips around a pivot), `bob`,
-`spin` (turns on its own axis), `orbit` (turns around the module's axis, moving
-position with it) and `pulse`. All of them scale to zero in the top view.
-
-A placement's optional `color` is a per-instance tint *multiplied* with the
-part colour, so tints can only darken — useful for scattering shades of green
-through a canopy without any risk to the code.
-
----
+Settings live in the URL hash, so a grown tree is a shareable link.
 
 ## How it fits together
 
 ```
 src/
-  qr/matrix.ts      encode text → module grid + which modules are function patterns
-  qr/verify.ts      decode a rendered frame with jsQR (the honesty check)
-  themes/           one file per family; declarative parts + placements
-  scene/skeleton.ts the connected structure behind one-piece themes
-  scene/build.ts    grid + theme → InstancedMeshes, base plate, solid finders
-  scene/animator.ts per-instance motion, neutral-pose settling, grow-in intro
-  scene/viewer.ts   renderer, studio/top cameras, cinematic path, offline frames
-  export/           mp4 · gif · png · glb · usdz · share sheet
-  main.ts           the studio UI
+  qr/matrix.ts        text → module grid
+  qr/verify.ts        decode a rendered frame with jsQR, at several scales
+  tree/geometry.ts    carved limbs, the island, leaf clumps and cushions
+  themes/tree.ts      the tree: crown field, wood, canopy, seasons
+  themes/*.ts         the classic per-module sculptures
+  scene/build.ts      theme → instanced meshes, scan tones
+  scene/animator.ts   wind, falling petals, the growing-in
+  scene/viewer.ts     sky, light, camera rig, dolly zoom, captures
+  export/             mp4 · gif · png · glb · usdz · share sheet
+  main.ts             the interface
 ```
 
-## Known limits
+A tree is a *scene theme*: it implements `grow(ctx, out)`, is handed the whole
+code, and is responsible for every module, dark and light. A classic sculpture
+is a *module theme*: it implements `build(ctx, out)` and is called once per
+dark module. Both declare their parts and emit placements; the builder turns
+those into instanced meshes and the animator moves them.
 
-- **USDZ is a still pose.** AR Quick Look gets the sculpture as it stands when
-  you export it; the animation lives in the video and GIF.
-- **Tile-less codes are fragile.** Rounded silhouettes without the embossed
-  tiles frequently fail to decode — the app says so, and *Verify it scans* is
-  the arbiter.
-- **WebM is a poor fallback on iOS.** Browsers without WebCodecs and without
-  MP4 recording produce WebM, which iPhones will not save to Photos; use the
-  GIF export there.
-- **Very long payloads make small modules.** Past roughly 150 characters the
-  code climbs into higher versions, the sculpture gets dense, and printing it
-  small stops being realistic.
+## Limits worth knowing
 
-## Browser support
-
-Chrome, Edge, Safari 16.4+ and Firefox for the studio and every image export.
-MP4 export uses WebCodecs where available (Chrome, Edge, Safari 16.4+) and falls
-back to MediaRecorder elsewhere, which may produce WebM instead — use the GIF
-export if you need a file that plays anywhere.
+- **AR is a still pose, seen in perspective.** A phone held close above the AR
+  tree sees the dome with parallax; scanning it works best from a little
+  distance, or use the scan still.
+- **Long links grow big trees.** The crown scales with the code, and a long
+  URL means more, smaller modules. Past roughly 150 characters, shorten the
+  link first.
+- **WebM is a poor fallback on iOS.** Browsers without WebCodecs or MP4
+  recording produce WebM, which iPhones will not save to Photos; use the GIF.
 
 ## Licence
 

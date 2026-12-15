@@ -72,9 +72,19 @@ for (const theme of themes) {
 console.log(`  · tiles off (informational): ${bare.join(' ')}`);
 await page.evaluate(() => window.qrStudio.setModuleTiles(true));
 
-// Exporters — each must produce a non-trivial file.
+// Exporters — each must produce a non-trivial file. This runs on a software
+// renderer in CI, so clips are kept short and are not supersampled; the point
+// is that every path produces a file, not how pretty it is.
+await page.evaluate(() => {
+  window.qrStudio.setText('https://github.com/IouSC');
+  window.qrStudio.setTheme(window.qrStudio.themes[0]);
+  window.qrStudio.viewer.supersample = 1;
+  document.getElementById('video-size').value = '720';
+  document.getElementById('video-seconds').value = '6';
+});
 const exports = [
-  ['export-png', 'top-view PNG'],
+  ['export-png', 'scan still PNG'],
+  ['export-hero', 'tree portrait'],
   ['export-flat', 'flat PNG'],
   ['export-gif', 'GIF'],
   ['export-usdz', 'USDZ'],

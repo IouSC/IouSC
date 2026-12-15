@@ -10,11 +10,19 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * sculpture is baked before it leaves the browser. Instances are grouped by
  * colour so per-instance tints survive as real materials.
  */
-export function bakeInstances(source: THREE.Object3D): THREE.Group {
+export function bakeInstances(
+  source: THREE.Object3D,
+  options: { flattenVertexColors?: boolean } = {},
+): THREE.Group {
   const baked = new THREE.Group();
-  baked.name = 'animated-3d-qr';
+  baked.name = 'qr3d';
   const matrix = new THREE.Matrix4();
   const colour = new THREE.Color();
+  source.updateMatrixWorld(true);
+
+  /** The colour a material has in the studio, whatever view is on screen. */
+  const studioColour = (material: THREE.MeshStandardMaterial) =>
+    ((material.userData.baseColor as THREE.Color | undefined) ?? material.color).clone();
 
   source.traverse((object) => {
     if ((object as THREE.InstancedMesh).isInstancedMesh) {
@@ -22,6 +30,8 @@ export function bakeInstances(source: THREE.Object3D): THREE.Group {
       const buckets = new Map<number, THREE.BufferGeometry[]>();
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, matrix);
+        // Petals and snow are parked at zero size whenever the scene is still.
+        if (Math.abs(matrix.determinant()) < 1e-9) continue;
         let key = -1;
         if (mesh.instanceColor) {
           mesh.getColorAt(i, colour);
@@ -39,17 +49,36 @@ export function bakeInstances(source: THREE.Object3D): THREE.Group {
         if (!merged) continue;
         const base = mesh.material as THREE.MeshStandardMaterial;
         const material = base.clone();
-        if (key >= 0) material.color = new THREE.Color(key);
+        material.color = studioColour(base);
+        if (key >= 0) material.color.multiply(new THREE.Color(key));
+        material.emissive?.setScalar(0);
         const out = new THREE.Mesh(merged, material);
         out.name = `${mesh.name || 'part'}-${key >= 0 ? key.toString(16) : 'base'}`;
         baked.add(out);
       }
     } else if ((object as THREE.Mesh).isMesh) {
       const mesh = object as THREE.Mesh;
-      const clone = new THREE.Mesh(
-        mesh.geometry.clone().applyMatrix4(mesh.matrixWorld),
-        (mesh.material as THREE.Material).clone(),
-      );
+      const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+      const material = (mesh.material as THREE.MeshStandardMaterial).clone();
+      if (material.color) material.color = studioColour(mesh.material as THREE.MeshStandardMaterial);
+      material.emissive?.setScalar(0);
+      const tint = geometry.getAttribute('color');
+      if (options.flattenVertexColors && material.vertexColors && tint) {
+        // USDZ carries no per-vertex colour, so hand it the average instead of
+        // letting carved bark and turf arrive plain white.
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        for (let i = 0; i < tint.count; i++) {
+          r += tint.getX(i);
+          g += tint.getY(i);
+          b += tint.getZ(i);
+        }
+        material.color.setRGB(r / tint.count, g / tint.count, b / tint.count);
+        material.vertexColors = false;
+        geometry.deleteAttribute('color');
+      }
+      const clone = new THREE.Mesh(geometry, material);
       clone.name = mesh.name || 'plate';
       baked.add(clone);
     }
@@ -84,7 +113,7 @@ export async function exportGlb(source: THREE.Object3D): Promise<Blob> {
  * can be placed on a real table and scanned off the screen of another phone.
  */
 export async function exportUsdz(source: THREE.Object3D): Promise<Blob> {
-  const baked = bakeInstances(source);
+  const baked = bakeInstances(source, { flattenVertexColors: true });
   try {
     const exporter = new USDZExporter();
     const scene = new THREE.Scene();

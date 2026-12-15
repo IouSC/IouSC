@@ -1,9 +1,9 @@
-import type { Theme } from './types';
+import type { ModuleTheme } from './types';
 import { TAU, ball, disc, post, slab, stem } from './common';
 import { pick, rand, randInt } from '../util/rng';
 
 /** A skyline that reads as a QR code from the helicopter. */
-export const city: Theme = {
+export const city: ModuleTheme = {
   id: 'city',
   name: 'Skyline',
   industry: 'Architecture & Real Estate',
@@ -53,7 +53,7 @@ export const city: Theme = {
 };
 
 /** Meshing gear trains — neighbouring gears turn in opposite directions. */
-export const gears: Theme = {
+export const gears: ModuleTheme = {
   id: 'gears',
   name: 'Gearworks',
   industry: 'Manufacturing & Robotics',
@@ -91,7 +91,7 @@ export const gears: Theme = {
 const TRACE = [0x2f4a3d, 0x35564a, 0x294038];
 
 /** Board-level components: packages, capacitors and blinking indicators. */
-export const circuit: Theme = {
+export const circuit: ModuleTheme = {
   id: 'circuit',
   name: 'Circuit',
   industry: 'Electronics & Semiconductors',

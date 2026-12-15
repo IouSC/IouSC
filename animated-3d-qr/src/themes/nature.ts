@@ -1,4 +1,4 @@
-import type { Theme } from './types';
+import type { ModuleTheme } from './types';
 import { TAU, ball, spire, stem } from './common';
 import { pick, rand } from '../util/rng';
 
@@ -6,7 +6,7 @@ const LEAF = [0x2f6d43, 0x27603b, 0x35784a, 0x1f5334, 0x3d854f];
 const NEEDLE = [0x1f5136, 0x24603d, 0x1a4630];
 
 /** The classic: a forest that reads as a QR code from above. */
-export const forest: Theme = {
+export const forest: ModuleTheme = {
   id: 'forest',
   name: 'Forest',
   industry: 'Nature & Sustainability',
