@@ -116,6 +116,7 @@ function assemble(
     const list = buckets[index];
     if (!list.length) {
       spec.geometry.dispose();
+      spec.exportGeometry?.dispose();
       return;
     }
     const material = new THREE.MeshStandardMaterial({
@@ -132,6 +133,11 @@ function assemble(
     mesh.castShadow = spec.castShadow ?? true;
     mesh.receiveShadow = spec.receiveShadow ?? true;
     mesh.frustumCulled = false;
+    if (spec.exportGeometry === null) mesh.userData.noExport = true;
+    else if (spec.exportGeometry) {
+      mesh.userData.exportGeometry = spec.exportGeometry;
+      target.disposables.push(spec.exportGeometry);
+    }
     target.disposables.push(spec.geometry, material);
 
     const part: AnimatedPart = {

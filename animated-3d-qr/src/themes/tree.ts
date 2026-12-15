@@ -389,19 +389,19 @@ function makeTree(season: Season): OrganismTheme {
     parts: () => [
       // The canopy a scanner reads. White material, tinted per instance, so
       // the scanning view can pull every leaf darker by changing one colour.
-      { name: 'leaf', geometry: foliageCushion(11), color: 0xffffff, roughness: 0.85, flatShading: true, tone: 'dark', scanColor: 0x8f8f8f, scanTint: season.dark[0] },
-      { name: 'blossom', geometry: foliageCushion(23), color: 0xffffff, roughness: 0.72, flatShading: true, tone: 'light', scanTint: season.light[0] },
+      { name: 'leaf', geometry: foliageCushion(11), exportGeometry: foliageCushion(11, 2), color: 0xffffff, roughness: 0.85, flatShading: true, tone: 'dark', scanColor: 0x8f8f8f, scanTint: season.dark[0] },
+      { name: 'blossom', geometry: foliageCushion(23), exportGeometry: foliageCushion(23, 2), color: 0xffffff, roughness: 0.72, flatShading: true, tone: 'light', scanTint: season.light[0] },
       // Sprigs are a brighter green in the studio; for a scanner they sink back
       // into the leaf they sit on.
-      { name: 'sprig', geometry: foliageBlob(41), color: 0xffffff, roughness: 0.85, flatShading: true, tone: 'dark', scanColor: 0x8f8f8f, scanTint: season.dark[0] },
-      { name: 'puff', geometry: foliageBlob(53), color: 0xffffff, roughness: 0.72, flatShading: true, tone: 'light', scanTint: season.light[0] },
-      { name: 'understory', geometry: foliageBlob(37, 1, 0.24), color: 0xffffff, roughness: 0.9, flatShading: true, tone: 'free' },
-      { name: 'drift', geometry: new THREE.OctahedronGeometry(1, 0), color: 0xffffff, roughness: 0.6, flatShading: true, tone: 'free', castShadow: false },
+      { name: 'sprig', geometry: foliageBlob(41), exportGeometry: null, color: 0xffffff, roughness: 0.85, flatShading: true, tone: 'dark', scanColor: 0x8f8f8f, scanTint: season.dark[0] },
+      { name: 'puff', geometry: foliageBlob(53), exportGeometry: foliageBlob(53, 0), color: 0xffffff, roughness: 0.72, flatShading: true, tone: 'light', scanTint: season.light[0] },
+      { name: 'understory', geometry: foliageBlob(37, 1, 0.24), exportGeometry: foliageBlob(37, 0, 0.24), color: 0xffffff, roughness: 0.9, flatShading: true, tone: 'free' },
+      { name: 'drift', geometry: new THREE.OctahedronGeometry(1, 0), exportGeometry: null, color: 0xffffff, roughness: 0.6, flatShading: true, tone: 'free', castShadow: false },
       // Everything dressing the island washes out to the same pale ground in
       // the scanning view, so the code sits on a clean surround.
-      { name: 'tuft', geometry: new THREE.ConeGeometry(1, 1, 4).translate(0, 0.5, 0), color: 0xffffff, roughness: 0.9, flatShading: true, tone: 'free', castShadow: false, scanEmissive: SURROUND },
+      { name: 'tuft', geometry: new THREE.ConeGeometry(1, 1, 4).translate(0, 0.5, 0), exportGeometry: null, color: 0xffffff, roughness: 0.9, flatShading: true, tone: 'free', castShadow: false, scanEmissive: SURROUND },
       { name: 'stone', geometry: new THREE.DodecahedronGeometry(1, 0), color: 0xffffff, roughness: 0.95, flatShading: true, tone: 'free', scanEmissive: SURROUND },
-      { name: 'litter', geometry: new THREE.OctahedronGeometry(1, 0), color: 0xffffff, roughness: 0.7, flatShading: true, tone: 'free', castShadow: false, scanEmissive: SURROUND },
+      { name: 'litter', geometry: new THREE.OctahedronGeometry(1, 0), exportGeometry: null, color: 0xffffff, roughness: 0.7, flatShading: true, tone: 'free', castShadow: false, scanEmissive: SURROUND },
     ],
     grow(ctx, out) {
       return growTree(season, ctx, out);

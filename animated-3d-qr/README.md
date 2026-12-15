@@ -138,6 +138,10 @@ those into instanced meshes and the animator moves them.
 - **AR is a still pose, seen in perspective.** A phone held close above the AR
   tree sees the dome with parallax; scanning it works best from a little
   distance, or use the scan still.
+- **Model exports carry a lighter canopy.** On screen the tree is about 4,500
+  instanced pieces, which costs almost nothing; baked into a file that is half
+  a million triangles. The USDZ and GLB use simpler clumps and leave out the
+  grass, sprigs and falling petals, which brings them to roughly 7–8 MB.
 - **Long links grow big trees.** The crown scales with the code, and a long
   URL means more, smaller modules. Past roughly 150 characters, shorten the
   link first.

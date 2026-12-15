@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * Flatten every InstancedMesh into ordinary merged meshes.
@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  */
 export function bakeInstances(
   source: THREE.Object3D,
-  options: { flattenVertexColors?: boolean } = {},
+  options: { flattenVertexColors?: boolean; weld?: boolean } = {},
 ): THREE.Group {
   const baked = new THREE.Group();
   baked.name = 'qr3d';
@@ -27,6 +27,10 @@ export function bakeInstances(
   source.traverse((object) => {
     if ((object as THREE.InstancedMesh).isInstancedMesh) {
       const mesh = object as THREE.InstancedMesh;
+      if (mesh.userData.noExport) return;
+      // Parts may name a lighter stand-in for files: a canopy that costs
+      // nothing on screen is a hundred megabytes baked into a model.
+      const template = (mesh.userData.exportGeometry as THREE.BufferGeometry | undefined) ?? mesh.geometry;
       const buckets = new Map<number, THREE.BufferGeometry[]>();
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, matrix);
@@ -37,16 +41,25 @@ export function bakeInstances(
           mesh.getColorAt(i, colour);
           key = colour.getHex();
         }
-        const geometry = mesh.geometry.clone().applyMatrix4(matrix);
+        const geometry = template.clone().applyMatrix4(matrix);
         geometry.deleteAttribute('uv');
         const list = buckets.get(key) ?? [];
         list.push(geometry);
         buckets.set(key, list);
       }
       for (const [key, list] of buckets) {
-        const merged = mergeGeometries(list, false);
+        let merged = mergeGeometries(list, false);
         list.forEach((g) => g.dispose());
         if (!merged) continue;
+        if (options.weld) {
+          // Sharing vertices roughly halves a text format like USD, at the
+          // cost of the faceted look.
+          merged.deleteAttribute('normal');
+          const welded = mergeVertices(merged, 1e-3);
+          merged.dispose();
+          welded.computeVertexNormals();
+          merged = welded;
+        }
         const base = mesh.material as THREE.MeshStandardMaterial;
         const material = base.clone();
         material.color = studioColour(base);
@@ -113,7 +126,7 @@ export async function exportGlb(source: THREE.Object3D): Promise<Blob> {
  * can be placed on a real table and scanned off the screen of another phone.
  */
 export async function exportUsdz(source: THREE.Object3D): Promise<Blob> {
-  const baked = bakeInstances(source, { flattenVertexColors: true });
+  const baked = bakeInstances(source, { flattenVertexColors: true, weld: true });
   try {
     const exporter = new USDZExporter();
     const scene = new THREE.Scene();

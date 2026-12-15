@@ -53,6 +53,12 @@ export interface PartSpec {
   /** Glow added in the scanning view — a way to wash a part out to white. */
   scanEmissive?: number;
   /**
+   * A lighter stand-in used when the sculpture is exported as a 3D model, or
+   * `null` to leave the part out. On screen, thousands of instances cost
+   * almost nothing; baked into a file for a phone, every triangle is paid for.
+   */
+  exportGeometry?: BufferGeometry | null;
+  /**
    * In the scanning view, pull every instance's tint most of the way to this
    * one colour. Variety between neighbouring clumps is what makes a canopy
    * look alive, and also what a decoder's local thresholding trips over.
