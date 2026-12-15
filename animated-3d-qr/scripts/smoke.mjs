@@ -93,7 +93,9 @@ const exports = [
 ];
 for (const [id, label] of exports) {
   await page.evaluate((sel) => document.getElementById(sel).click(), id);
-  await page.waitForSelector('#export-result:not([hidden])', { timeout: 300_000 });
+  // The result card lives in the export sheet, which stays closed here — so
+  // wait for it to be marked ready rather than to be on screen.
+  await page.waitForSelector('#export-result:not([hidden])', { timeout: 300_000, state: 'attached' });
   const info = await page.textContent('#result-label');
   console.log(`  ✓ ${label.padEnd(14)} → ${info.replace(/\s+/g, ' ').trim()}`);
   await page.evaluate(() => (document.getElementById('export-result').hidden = true));

@@ -451,7 +451,7 @@ function growTree(season: Season, ctx: OrganismContext, out: Placement[]): Organ
           rotation: [0, Math.floor(rng() * 4) * QUARTER, 0],
           scale: [0.56, tall, 0.56],
           color: pick(rng, dark ? season.dark : season.light),
-          anim: gust(x, z, 0.1, y - tall * 0.55),
+          anim: gust(x, z, 0.15, y - tall * 0.55),
           delay: bloom + rng() * 0.04,
         });
         // A sprig on top: texture for the eye, same tone for the scanner.
@@ -463,7 +463,7 @@ function growTree(season: Season, ctx: OrganismContext, out: Placement[]): Organ
             rotation: [rng(), rng() * TAU, rng()],
             scale: [r, r * 0.8, r],
             color: dark ? season.darkAccent : season.lightAccent,
-            anim: gust(x, z, 0.13, y),
+            anim: gust(x, z, 0.19, y),
             delay: bloom + 0.05 + rng() * 0.04,
           });
         }
@@ -495,7 +495,7 @@ function growTree(season: Season, ctx: OrganismContext, out: Placement[]): Organ
         rotation: [rng(), rng() * TAU, rng()],
         scale: [r, r * rand(rng, 0.62, 0.8), r],
         color: rng() < 0.12 ? season.lightAccent : pick(rng, season.light),
-        anim: gust(x, z, 0.12, y),
+        anim: gust(x, z, 0.17, y),
         delay: bloom + rng() * 0.05,
       });
 

@@ -802,6 +802,10 @@ export class Viewer {
       this.warmed.add(warmKey);
     }
 
+    // three.js uploads instance buffers at most once per frame number, and its
+    // shadow pass claims the *next* number — so the first shadowless render
+    // after a live frame would otherwise draw last frame's matrices and tints.
+    this.renderer.info.render.frame++;
     this.renderer.setRenderTarget(target);
     this.renderer.render(this.scene, camera);
     this.renderer.setRenderTarget(null);
